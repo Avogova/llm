@@ -21,6 +21,7 @@ import { Badge } from "@/components/ui/badge";
 import { Skeleton } from "@/components/ui/states";
 import { apiFetch } from "@/lib/api";
 import { formatSeconds } from "@/lib/utils";
+import { getYouTubeEmbedUrl } from "@/lib/video";
 
 interface PlayerLesson {
   id: string;
@@ -86,6 +87,7 @@ function CourseLearningPlayerPage() {
 
   const activeIndex = flatLessons.findIndex((l) => l.id === activeLessonId);
   const activeLesson = activeIndex >= 0 ? flatLessons[activeIndex] : flatLessons[0] || null;
+  const activeEmbedUrl = getYouTubeEmbedUrl(activeLesson?.playbackUrl);
 
   async function markCompleted() {
     if (!activeLesson) return;
@@ -137,7 +139,16 @@ function CourseLearningPlayerPage() {
             <div className="space-y-4 lg:col-span-8">
               <Card className="overflow-hidden">
                 <div className="aspect-video w-full bg-slate-950">
-                  {activeLesson?.playbackUrl ? (
+                  {activeEmbedUrl ? (
+                    <iframe
+                      key={activeLesson!.id}
+                      src={activeEmbedUrl}
+                      title={activeLesson?.title || "Lesson video"}
+                      className="h-full w-full"
+                      allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture"
+                      allowFullScreen
+                    />
+                  ) : activeLesson?.playbackUrl ? (
                     <video
                       key={activeLesson.id}
                       src={activeLesson.playbackUrl}
