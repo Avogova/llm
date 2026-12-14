@@ -133,6 +133,29 @@ describe("AVGOVA LMS — Full Integration Suite", () => {
     });
     expect(badLogin.status).toBe(401);
 
+    // Nonexistent email rejected with 401
+    const missingLogin = await request(app).post("/api/auth/login").send({
+      email: "nobody@student.avgovasolutions.com",
+      password: "Password1",
+    });
+    expect(missingLogin.status).toBe(401);
+
+    // Normalized mixed-case/whitespace student login succeeds
+    const stuLogin = await request(app).post("/api/auth/login").send({
+      email: "  ANANYA@Student.AvgovaSolutions.COM ",
+      password: "Password1",
+    });
+    expect(stuLogin.status).toBe(200);
+    expect(stuLogin.body.data.user.email).toBe("ananya@student.avgovasolutions.com");
+    expect(stuLogin.body.data.accessToken).toBeTruthy();
+
+    // JWT authentication against /api/users/me
+    const meRes = await request(app)
+      .get("/api/users/me")
+      .set("Authorization", `Bearer ${stuLogin.body.data.accessToken}`);
+    expect(meRes.status).toBe(200);
+    expect(meRes.body.data.email).toBe("ananya@student.avgovasolutions.com");
+
     // Admin login
     const adminLogin = await request(app).post("/api/auth/login").send({
       email: "admin@avgovasolutions.com",
@@ -140,6 +163,35 @@ describe("AVGOVA LMS — Full Integration Suite", () => {
     });
     expect(adminLogin.status).toBe(200);
     adminToken = adminLogin.body.data.accessToken;
+
+    // Inactive/suspended student blocked from login (403) and refresh (403)
+    const suspendedRes = await request(app)
+      .post("/api/auth/register")
+      .send({
+        fullName: "Suspended Learner",
+        email: "suspended@student.avgovasolutions.com",
+        password: "Password1",
+        role: "STUDENT",
+      });
+    expect(suspendedRes.status).toBe(201);
+    const suspendedId = suspendedRes.body.data.user.id;
+    const suspendedRefresh = suspendedRes.body.data.refreshToken;
+
+    const suspendPatch = await request(app)
+      .patch(`/api/admin/students/${suspendedId}/suspend`)
+      .set("Authorization", `Bearer ${adminToken}`);
+    expect(suspendPatch.status).toBe(200);
+
+    const suspendedLogin = await request(app).post("/api/auth/login").send({
+      email: "suspended@student.avgovasolutions.com",
+      password: "Password1",
+    });
+    expect(suspendedLogin.status).toBe(403);
+
+    const suspendedRefreshRes = await request(app)
+      .post("/api/auth/refresh")
+      .send({ refreshToken: suspendedRefresh });
+    expect(suspendedRefreshRes.status).toBe(401);
 
     // Refresh token rotation
     const rotated = await request(app)

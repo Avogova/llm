@@ -1,6 +1,6 @@
 "use client";
 
-import React, { useState } from "react";
+import React, { useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
 import { KeyRound, LogOut, ShieldCheck } from "lucide-react";
 import { toast } from "sonner";
@@ -13,13 +13,19 @@ import { getDashboardPathForRole, useAuth } from "@/hooks/use-auth";
 import { apiFetch } from "@/lib/api";
 
 export default function ChangePasswordPage() {
-  const { user, refreshUser, logout } = useAuth();
+  const { user, loading, refreshUser, logout } = useAuth();
   const router = useRouter();
 
   const [currentPassword, setCurrentPassword] = useState("");
   const [newPassword, setNewPassword] = useState("");
   const [confirmPassword, setConfirmPassword] = useState("");
   const [submitting, setSubmitting] = useState(false);
+
+  useEffect(() => {
+    if (!loading && !user) {
+      router.replace("/student/login");
+    }
+  }, [loading, user, router]);
 
   async function handleSubmit(e: React.FormEvent) {
     e.preventDefault();
@@ -41,6 +47,14 @@ export default function ChangePasswordPage() {
     } finally {
       setSubmitting(false);
     }
+  }
+
+  if (loading || !user) {
+    return (
+      <div className="flex min-h-screen items-center justify-center bg-gradient-to-br from-brand-navy via-slate-900 to-blue-950 p-4 text-sm text-slate-200">
+        Loading account security check...
+      </div>
+    );
   }
 
   return (

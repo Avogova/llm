@@ -55,6 +55,8 @@ export function PortalLoginCard({ expectedRole }: { expectedRole: UserRole }) {
   const router = useRouter();
   const searchParams = useSearchParams();
   const nextUrl = searchParams.get("next");
+  const safeNext =
+    nextUrl && nextUrl.startsWith("/") && !nextUrl.startsWith("//") ? nextUrl : null;
 
   const meta = PORTAL_META[expectedRole];
   const Icon = meta.icon;
@@ -67,7 +69,7 @@ export function PortalLoginCard({ expectedRole }: { expectedRole: UserRole }) {
     e.preventDefault();
     setSubmitting(true);
     try {
-      const user = await login(email, password);
+      const user = await login(email.trim(), password);
       if (user.role !== expectedRole) {
         clearSession();
         const correctMeta = PORTAL_META[user.role];
@@ -84,7 +86,7 @@ export function PortalLoginCard({ expectedRole }: { expectedRole: UserRole }) {
       }
 
       toast.success(`Welcome back, ${user.fullName}`);
-      router.push(nextUrl || getDashboardPathForRole(user.role));
+      router.push(safeNext || getDashboardPathForRole(user.role));
     } catch (err: any) {
       toast.error(err.message || "Invalid credentials");
     } finally {

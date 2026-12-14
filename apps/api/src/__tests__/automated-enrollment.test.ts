@@ -307,6 +307,40 @@ describe("AVGOVA SOLUTIONS PRIVATE LIMITED — Automated Enrollment, Documents, 
     expect(invoiceMail?.paidAmountFormatted).toContain("2,500.00");
     expect(invoiceMail?.attachments?.[0]?.filename).toContain("Invoice_");
     expect(sentEmails.slice(before)).toHaveLength(4);
+    expect(sentSmsMessages.length).toBe(4);
+
+    // Verify temporary password (mobile number) is bcrypt-hashed, works on login, and enforces force-password-change
+    const amanUser = await mockPrisma.user.findFirst({
+      where: { email: { equals: "aman.rao.paid@example.test", mode: "insensitive" } },
+    });
+    expect(amanUser?.status).toBe("ACTIVE");
+    expect(amanUser?.mustChangePassword).toBe(true);
+    expect(await bcrypt.compare("9876500011", amanUser!.passwordHash)).toBe(true);
+
+    const tempLogin = await request(app).post("/api/auth/login").send({
+      email: "AMAN.RAO.PAID@EXAMPLE.TEST",
+      password: "9876500011",
+    });
+    expect(tempLogin.status).toBe(200);
+    expect(tempLogin.body.data.user.mustChangePassword).toBe(true);
+
+    // Protected course endpoints blocked until temporary password is changed
+    const blockedCourses = await request(app)
+      .get("/api/enrollments/my-courses")
+      .set("Authorization", `Bearer ${tempLogin.body.data.accessToken}`);
+    expect(blockedCourses.status).toBe(403);
+    expect(blockedCourses.body.message).toContain("PASSWORD_CHANGE_REQUIRED");
+
+    const changeRes = await request(app)
+      .post("/api/auth/change-password")
+      .set("Authorization", `Bearer ${tempLogin.body.data.accessToken}`)
+      .send({ currentPassword: "9876500011", newPassword: "AmanStrong@2027" });
+    expect(changeRes.status).toBe(200);
+
+    const allowedCourses = await request(app)
+      .get("/api/enrollments/my-courses")
+      .set("Authorization", `Bearer ${tempLogin.body.data.accessToken}`);
+    expect(allowedCourses.status).toBe(200);
   });
 
   it("rejects invalid form submissions cleanly", async () => {
@@ -333,7 +367,7 @@ describe("AVGOVA SOLUTIONS PRIVATE LIMITED — Automated Enrollment, Documents, 
     }
   });
 
-  it("processes Google Form submission end-to-end, generates PDFs, sends 4 emails & SMS, syncs Drive/Sheet, and enforces idempotency", async () => {
+  it("processes Google Form submission without phone via OTP activation, generates PDFs, sends 4 emails, syncs Drive/Sheet, and enforces idempotency", async () => {
     const payload = {
       responseId: "gform_resp_riya_001",
       sheetRowNumber: 2,
@@ -347,10 +381,8 @@ describe("AVGOVA SOLUTIONS PRIVATE LIMITED — Automated Enrollment, Documents, 
         Domain: ["Generative Al"],
         "Start Date (x/x/x in this formate)*": ["10/01/2027"],
         'Duration (Only put Numbers. eg : Put "2" , not  2 months )*': ["3"],
-        "Mobile Number": ["+919800011223"],
         Qualification: ["B.Tech ECE"],
         Address: ["Bengaluru, India"],
-        "Notification Consent": ["Yes"],
       },
     };
 
@@ -368,11 +400,18 @@ describe("AVGOVA SOLUTIONS PRIVATE LIMITED — Automated Enrollment, Documents, 
     expect(res.body.data.lmsAccountStatus).toBe("PENDING_ACTIVATION");
     expect(res.body.data.enrollmentStatus).toBe("PENDING");
     expect(res.body.data.emailDeliveryStatus).toBe("SENT");
-    expect(res.body.data.smsDeliveryStatus).toBe("SENT");
+    expect(res.body.data.smsDeliveryStatus).toBe("SKIPPED");
     expect(res.body.data.sheetSyncStatus).toBe("SENT");
 
     registrationId = res.body.data.registrationId;
     studentCode = res.body.data.studentCode;
+
+    // Unactivated pending student cannot log in with invalid credentials (401)
+    const unactivatedLogin = await request(app).post("/api/auth/login").send({
+      email: "riya.kulkarni@example.test",
+      password: "RiyaStrong@2027",
+    });
+    expect(unactivatedLogin.status).toBe(401);
 
     // Verify invoice was created as PENDING (never auto-marked PAID!)
     const detailRes = await request(app)
@@ -404,8 +443,6 @@ describe("AVGOVA SOLUTIONS PRIVATE LIMITED — Automated Enrollment, Documents, 
     expect(tokenMatch?.[1]).toBeTruthy();
     activationToken = tokenMatch![1];
 
-    // Verify SMS notifications dispatched with consent
-    expect(sentSmsMessages.length).toBe(4);
     expect(sheetSyncCalls.length).toBeGreaterThanOrEqual(1);
 
     // Duplicate submission check (idempotency)

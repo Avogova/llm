@@ -288,9 +288,10 @@ export async function sendOfferLetterEmail(params: {
   const durationLabel = params.courseDuration || "To Be Confirmed";
   const endDate = computeEmailEndDate(params.startDate, durationLabel);
   const endLabel = endDate ? formatEmailDate(endDate) : "As per schedule";
+  const webBase = env.webUrl.replace(/\/$/, "");
   const resourcesUrl = params.courseId
-    ? `${env.webUrl.replace(/\/$/, "")}/student/courses/${params.courseId}`
-    : `${env.webUrl.replace(/\/$/, "")}/student/courses`;
+    ? `${webBase}/student/learn?id=${params.courseId}`
+    : `${webBase}/student/courses`;
 
   const offerHtml = `
   <!DOCTYPE html>
@@ -476,7 +477,7 @@ export async function sendInvoiceEmail(params: {
         <strong>Payment Due Date:</strong> ${params.dueDateFormatted}<br/><br/>
         ${env.paymentInstructions}`,
     ctaLabel: "Open Student Portal",
-    ctaUrl: `${env.webUrl}/student/login`,
+    ctaUrl: `${env.webUrl.replace(/\/$/, "")}/student/login`,
     attachments: [{ filename: params.fileName, content: params.pdfBuffer, contentType: "application/pdf" }],
   });
 }
@@ -490,7 +491,7 @@ export async function sendLmsAccountActivationEmail(params: {
   emailOtp?: string;
   temporaryPassword?: string;
 }) {
-  const loginUrl = `${env.webUrl}/student/login`;
+  const loginUrl = `${env.webUrl.replace(/\/$/, "")}/student/login`;
   const otpBlock = params.emailOtp
     ? `<br/><strong>Verification OTP:</strong> <code style="background:#F1F5F9;padding:3px 8px;border-radius:4px;font-size:15px;">${params.emailOtp}</code> (valid for 24 hours)`
     : "";
@@ -568,7 +569,9 @@ export async function notifyUser(params: {
         heading: params.title,
         body: params.body,
         ctaLabel: params.ctaLabel,
-        ctaUrl: params.linkUrl ? `${env.webUrl}${params.linkUrl}` : undefined,
+        ctaUrl: params.linkUrl
+          ? `${env.webUrl.replace(/\/$/, "")}${params.linkUrl.startsWith("/") ? "" : "/"}${params.linkUrl}`
+          : undefined,
       });
     }
   }

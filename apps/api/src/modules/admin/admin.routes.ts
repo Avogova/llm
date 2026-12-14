@@ -185,7 +185,10 @@ router.get("/mentors", async (req, res, next) => {
 
 router.post("/mentors", validateBody(adminCreateMentorSchema), async (req, res, next) => {
   try {
-    const existing = await prisma.user.findUnique({ where: { email: req.body.email } });
+    const normalizedEmail = String(req.body.email || "").trim().toLowerCase();
+    const existing = await prisma.user.findFirst({
+      where: { email: { equals: normalizedEmail, mode: "insensitive" } },
+    });
     if (existing) {
       throw new ConflictError("An account with this email already exists");
     }
@@ -195,7 +198,7 @@ router.post("/mentors", validateBody(adminCreateMentorSchema), async (req, res, 
 
     const mentor = await prisma.user.create({
       data: {
-        email: req.body.email,
+        email: normalizedEmail,
         passwordHash,
         fullName: req.body.fullName,
         phone: req.body.phone || null,
@@ -519,7 +522,10 @@ router.get("/students", async (req, res, next) => {
 
 router.post("/students", validateBody(adminCreateStudentSchema), async (req, res, next) => {
   try {
-    const existing = await prisma.user.findUnique({ where: { email: req.body.email } });
+    const normalizedEmail = String(req.body.email || "").trim().toLowerCase();
+    const existing = await prisma.user.findFirst({
+      where: { email: { equals: normalizedEmail, mode: "insensitive" } },
+    });
     if (existing) {
       throw new ConflictError("An account with this email already exists");
     }
@@ -528,7 +534,7 @@ router.post("/students", validateBody(adminCreateStudentSchema), async (req, res
 
     const student = await prisma.user.create({
       data: {
-        email: req.body.email,
+        email: normalizedEmail,
         passwordHash,
         fullName: req.body.fullName,
         phone: req.body.phone || null,
@@ -654,7 +660,7 @@ router.post(
             type: NotificationType.ENROLLMENT,
             title: `Course Assigned: ${course.title}`,
             body: `An AVGOVA SOLUTIONS PRIVATE LIMITED administrator assigned "${course.title}" to your learning portal.`,
-            linkUrl: `/student/courses/${course.id}`,
+            linkUrl: `/student/learn?id=${course.id}`,
             sendEmail: true,
           });
         }
@@ -750,16 +756,21 @@ router.get("/students/:id", async (req, res, next) => {
 
 router.patch("/students/:id/suspend", async (req, res, next) => {
   try {
+    const studentId = String(req.params.id);
     const updated = await prisma.user.update({
-      where: { id: String(req.params.id), role: Role.STUDENT },
+      where: { id: studentId, role: Role.STUDENT },
       data: { status: AccountStatus.SUSPENDED },
       select: { id: true, fullName: true, status: true },
+    });
+    await prisma.refreshToken.updateMany({
+      where: { userId: studentId, revokedAt: null },
+      data: { revokedAt: new Date() },
     });
     await recordAuditLog({
       actorId: req.user!.id,
       action: "STUDENT_SUSPENDED",
       targetType: "User",
-      targetId: String(req.params.id),
+      targetId: studentId,
       ipAddress: req.ip,
     });
     return sendSuccess(res, updated, "Student account suspended");

@@ -113,7 +113,7 @@ function CourseDetailPage() {
 
   async function handleFreeEnroll() {
     if (!user) {
-      router.push(`/login?next=/course?id=${id}`);
+      router.push(`/login?next=${encodeURIComponent(`/course?id=${id}`)}`);
       return;
     }
     if (user.role !== "STUDENT") {
@@ -137,7 +137,7 @@ function CourseDetailPage() {
 
   async function handlePaidEnroll() {
     if (!user) {
-      router.push(`/login?next=/course?id=${id}`);
+      router.push(`/login?next=${encodeURIComponent(`/course?id=${id}`)}`);
       return;
     }
     if (user.role !== "STUDENT") {

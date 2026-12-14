@@ -107,7 +107,10 @@ async function issueSessionTokens(params: {
 router.post("/register", authRateLimiter, validateBody(registerSchema), async (req, res, next) => {
   try {
     const body = req.body;
-    const existing = await prisma.user.findUnique({ where: { email: body.email } });
+    const normalizedEmail = String(body.email || "").trim().toLowerCase();
+    const existing = await prisma.user.findFirst({
+      where: { email: { equals: normalizedEmail, mode: "insensitive" } },
+    });
     if (existing) {
       throw new ConflictError("An account with this email already exists");
     }
@@ -124,7 +127,7 @@ router.post("/register", authRateLimiter, validateBody(registerSchema), async (r
 
     const user = await prisma.user.create({
       data: {
-        email: body.email,
+        email: normalizedEmail,
         passwordHash,
         fullName: body.fullName,
         phone: body.phone || null,
@@ -191,14 +194,15 @@ router.post("/register", authRateLimiter, validateBody(registerSchema), async (r
 router.post("/login", authRateLimiter, validateBody(loginSchema), async (req, res, next) => {
   try {
     const { email, password } = req.body;
-    const user = await prisma.user.findUnique({
-      where: { email },
+    const normalizedEmail = String(email || "").trim().toLowerCase();
+    const user = await prisma.user.findFirst({
+      where: { email: { equals: normalizedEmail, mode: "insensitive" } },
       include: {
         mentorProfile: { select: { approvalStatus: true } },
       },
     });
 
-    if (!user) {
+    if (!user || !user.passwordHash) {
       throw new UnauthorizedError("Invalid email or password");
     }
 
@@ -212,6 +216,11 @@ router.post("/login", authRateLimiter, validateBody(loginSchema), async (req, re
     }
     if (user.status === AccountStatus.REJECTED) {
       throw new ForbiddenError("Your account application was not approved.");
+    }
+    if (user.role === Role.STUDENT && user.status === AccountStatus.PENDING) {
+      throw new ForbiddenError(
+        "Your student account is pending activation. Please complete activation using the link sent to your email.",
+      );
     }
 
     await prisma.user.update({
@@ -309,6 +318,7 @@ router.post("/refresh", validateBody(refreshSchema), async (req, res, next) => {
             role: true,
             status: true,
             avatarUrl: true,
+            mustChangePassword: true,
             mentorProfile: { select: { approvalStatus: true } },
           },
         },
@@ -335,6 +345,12 @@ router.post("/refresh", validateBody(refreshSchema), async (req, res, next) => {
 
     if (existing.user.status === AccountStatus.SUSPENDED) {
       throw new ForbiddenError("Account suspended");
+    }
+    if (existing.user.status === AccountStatus.REJECTED) {
+      throw new ForbiddenError("Account application was not approved");
+    }
+    if (existing.user.role === Role.STUDENT && existing.user.status === AccountStatus.PENDING) {
+      throw new ForbiddenError("Student account is pending activation");
     }
 
     const nextTokens = await issueSessionTokens({
@@ -364,6 +380,7 @@ router.post("/refresh", validateBody(refreshSchema), async (req, res, next) => {
         role: existing.user.role,
         status: existing.user.status,
         avatarUrl: existing.user.avatarUrl,
+        mustChangePassword: existing.user.mustChangePassword,
         mentorApprovalStatus: existing.user.mentorProfile?.approvalStatus ?? null,
       },
     });
@@ -674,6 +691,8 @@ router.post(
         data: {
           passwordHash,
           status: AccountStatus.ACTIVE,
+          mustChangePassword: false,
+          passwordChangedAt: new Date(),
           emailVerifiedAt: new Date(),
           ...(mobileVerified ? { phoneVerifiedAt: new Date() } : {}),
         },
@@ -685,6 +704,7 @@ router.post(
           role: true,
           status: true,
           avatarUrl: true,
+          mustChangePassword: true,
           mentorProfile: { select: { approvalStatus: true } },
         },
       });

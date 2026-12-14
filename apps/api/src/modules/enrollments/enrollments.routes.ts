@@ -54,7 +54,7 @@ router.post("/", requireRole(Role.STUDENT), validateBody(enrollmentSchema), asyn
       type: NotificationType.ENROLLMENT,
       title: "Enrolled in Course",
       body: `You are now enrolled in "${course.title}". Start learning right away!`,
-      linkUrl: `/student/courses/${course.id}`,
+      linkUrl: `/student/learn?id=${course.id}`,
       sendEmail: true,
       emailSubject: `Enrollment Confirmed: ${course.title}`,
       ctaLabel: "Start Learning",

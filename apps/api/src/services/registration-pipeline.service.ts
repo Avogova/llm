@@ -204,8 +204,9 @@ async function ensureStudentAccountAndToken(registrationId: string): Promise<{
   });
   if (!reg) throw new Error("Registration not found");
 
-  const existingUser = await prisma.user.findUnique({
-    where: { email: reg.email.toLowerCase() },
+  const normalizedEmail = reg.email.trim().toLowerCase();
+  const existingUser = await prisma.user.findFirst({
+    where: { email: { equals: normalizedEmail, mode: "insensitive" } },
     include: { studentProfile: true },
   });
 
@@ -285,7 +286,7 @@ async function ensureStudentAccountAndToken(registrationId: string): Promise<{
 
   const createdUser = await prisma.user.create({
     data: {
-      email: reg.email.toLowerCase(),
+      email: normalizedEmail,
       passwordHash,
       fullName: reg.fullName,
       studentCode: reg.studentCode,
@@ -543,7 +544,7 @@ export async function evaluateAndApplyEnrollmentRule(registrationId: string): Pr
     type: NotificationType.ENROLLMENT,
     title: `Enrolled in ${reg.course.title}`,
     body: `Your enrollment for "${reg.course.title}" (${reg.studentCode}) is now active.`,
-    linkUrl: `/student/courses/${reg.courseId}`,
+    linkUrl: `/student/learn?id=${reg.courseId}`,
     sendEmail: false,
   });
 
@@ -821,10 +822,10 @@ export async function dispatchRegistrationEmails(params: {
     studentName: reg.fullName,
     studentCode: reg.studentCode,
     courseName: reg.courseName,
-    activationUrl: activationUrl || `${env.webUrl}/student/login`,
+    activationUrl: activationUrl || `${env.webUrl.replace(/\/$/, "")}/student/login`,
     emailOtp,
     temporaryPassword:
-      reg.user?.mustChangePassword && reg.mobileNumber ? reg.mobileNumber : undefined,
+      reg.user?.mustChangePassword && reg.mobileNumber ? reg.mobileNumber.trim() : undefined,
   });
 
   const emailResults = [

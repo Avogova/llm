@@ -138,7 +138,10 @@ router.get("/my", authenticate, requireRole(Role.STUDENT), async (req, res, next
   try {
     const registrations = await prisma.studentRegistration.findMany({
       where: {
-        OR: [{ userId: req.user!.id }, { email: req.user!.email }],
+        OR: [
+          { userId: req.user!.id },
+          { email: { equals: req.user!.email, mode: "insensitive" } },
+        ],
       },
       orderBy: { createdAt: "desc" },
       include: {
@@ -614,6 +617,10 @@ adminRouter.post("/:id/deactivate-account", async (req, res, next) => {
       where: { id: reg.userId },
       data: { status: AccountStatus.SUSPENDED },
       select: { id: true, email: true, status: true },
+    });
+    await prisma.refreshToken.updateMany({
+      where: { userId: reg.userId, revokedAt: null },
+      data: { revokedAt: new Date() },
     });
 
     await recordAuditLog({

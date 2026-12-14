@@ -41,6 +41,7 @@ export function DashboardShell({
 }) {
   const { user, loading, logout } = useAuth();
   const pathname = usePathname();
+  const normalizedPath = pathname === "/" ? "/" : pathname.replace(/\/+$/, "");
   const router = useRouter();
   const [sidebarOpen, setSidebarOpen] = useState(false);
   const [notifOpen, setNotifOpen] = useState(false);
@@ -58,7 +59,7 @@ export function DashboardShell({
   }, [user, loading, roleRequired, router]);
 
   useEffect(() => {
-    if (!user) return;
+    if (!user || user.mustChangePassword) return;
     apiFetch<{ notifications: NotificationItem[]; unreadCount: number }>("/notifications")
       .then((res) => {
         if (res.data) {
@@ -79,7 +80,7 @@ export function DashboardShell({
     }
   }
 
-  if (loading || !user || user.role !== roleRequired) {
+  if (loading || !user || user.role !== roleRequired || user.mustChangePassword) {
     return (
       <div className="flex min-h-screen items-center justify-center bg-background">
         <div className="flex flex-col items-center gap-3">
@@ -114,8 +115,8 @@ export function DashboardShell({
             const Icon = item.icon;
             const active =
               item.href === `/${roleRequired.toLowerCase()}`
-                ? pathname === item.href
-                : pathname.startsWith(item.href);
+                ? normalizedPath === item.href
+                : normalizedPath.startsWith(item.href);
 
             return (
               <Link

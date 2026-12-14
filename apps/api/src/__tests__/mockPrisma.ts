@@ -108,6 +108,14 @@ export function createInMemoryPrisma() {
         if ("gte" in vObj && new Date(row[key]) < new Date(vObj.gte)) return false;
         if ("lte" in vObj && new Date(row[key]) > new Date(vObj.lte)) return false;
         if (
+          "equals" in vObj &&
+          (vObj.mode === "insensitive"
+            ? String(row[key] ?? "").toLowerCase() !== String(vObj.equals ?? "").toLowerCase()
+            : row[key] !== vObj.equals)
+        ) {
+          return false;
+        }
+        if (
           "contains" in vObj &&
           !String(row[key] || "")
             .toLowerCase()
@@ -375,6 +383,9 @@ export function createInMemoryPrisma() {
           updatedAt: now,
           ...rest,
         };
+        if (table === "user") {
+          row.mustChangePassword = row.mustChangePassword ?? false;
+        }
         if (table === "course") {
           row.learningObjectives = row.learningObjectives || [];
           row.prerequisites = row.prerequisites || [];

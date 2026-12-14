@@ -20,6 +20,7 @@ const NAV_LINKS = [
 
 export function PublicNavbar() {
   const pathname = usePathname();
+  const normalizedPath = pathname === "/" ? "/" : pathname.replace(/\/+$/, "");
   const { user, logout } = useAuth();
   const [open, setOpen] = useState(false);
 
@@ -30,7 +31,7 @@ export function PublicNavbar() {
 
         <nav className="hidden items-center gap-6 md:flex">
           {NAV_LINKS.map((item) => {
-            const active = pathname === item.href;
+            const active = normalizedPath === item.href;
             return (
               <Link
                 key={item.href}
