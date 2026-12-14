@@ -15,6 +15,7 @@ const sentEmails: Array<{
   subject: string;
   ctaUrl?: string;
   emailOtp?: string;
+  temporaryPassword?: string;
   invoiceStatus?: string;
   paidAmountFormatted?: string;
   attachments?: Array<{ filename: string; content: Buffer }>;
@@ -77,6 +78,7 @@ vi.mock("../services/notification.service", async () => {
         subject: "Your LMS Account is Ready – AVGOVA",
         ctaUrl: params.activationUrl,
         emailOtp: params.emailOtp,
+        temporaryPassword: params.temporaryPassword,
       });
       return { sent: true, id: `email_test_${sentEmails.length}`, provider: "RESEND" };
     }),
@@ -247,11 +249,11 @@ describe("AVGOVA SOLUTIONS PRIVATE LIMITED — Automated Enrollment, Documents, 
         Email: ["candidate.one@example.test"],
         "Roll No.": ["21CS045"],
         "College Name": ["Sample Institute of Technology"],
-        "Collage type": ["non automous"],
-        Domain: ["Generative Al"],
+        "Collage Type": ["non automous"],
+        Domain: ["Full Stack Development"],
         "Start Date (x/x/x in this formate)*": ["15/01/2027"],
-        'Duration (Only put Numbers. eg : Put "2" , not  2 months )*': ["2"],
-        "Mobile Number": ["9876543210"],
+        'Duration (Only put Numbers. eg : Put "2" , not  2 months )*': ["6"],
+        "Phone no     ": ["9876543210"],
         "Notification Consent": ["Yes"],
         "Paid amount": ["₹2,500"],
       },
@@ -261,15 +263,38 @@ describe("AVGOVA SOLUTIONS PRIVATE LIMITED — Automated Enrollment, Documents, 
     expect(mapped.data?.fullName).toBe("Test Candidate One");
     expect(mapped.data?.email).toBe("candidate.one@example.test");
     expect(mapped.data?.collegeType).toBe("Non-Autonomous");
-    expect(mapped.data?.domainSelected).toBe("Generative AI");
-    expect(mapped.data?.courseDuration).toBe("2 Months");
+    expect(mapped.data?.domainSelected).toBe("Full-Stack Development");
+    expect(mapped.data?.courseDuration).toBe("6 Months");
     expect(mapped.data?.mobileNumber).toBe("9876543210");
     expect(mapped.data?.notificationConsent).toBe(true);
     expect(mapped.data?.paidAmount).toBe(2500);
-    expect(mapped.data?.startDate).toBeInstanceOf(Date);
+    expect(mapped.data?.startDate?.toISOString().slice(0, 10)).toBe("2027-01-15");
+
+    // Invalid calendar date (31/02/2027) safely parses to null without crashing or rolling over
+    const badDate = mapGoogleFormSubmission({
+      fullName: "Date Check",
+      email: "date.check@example.test",
+      domain: "Cyber Security",
+      startDate: "31/02/2027",
+      duration: "2",
+      paidAmount: "0",
+    });
+    expect(badDate.errors).toEqual([]);
+    expect(badDate.data?.startDate).toBeNull();
+    expect(badDate.data?.paidAmount).toBe(0);
+
+    // Non-positive duration and negative paidAmount are rejected cleanly
+    const badNums = mapGoogleFormSubmission({
+      fullName: "Invalid Nums",
+      email: "bad.nums@example.test",
+      domain: "Cyber Security",
+      duration: "0",
+      paidAmount: "-100",
+    });
+    expect(badNums.errors.length).toBeGreaterThanOrEqual(2);
   });
 
-  it("uses the form paid amount as a fully paid invoice and emails that amount", async () => {
+  it("uses the form paid amount as a fully paid invoice and emails a securely generated temporary password", async () => {
     const payload = {
       responseId: "gform_paid_amount_001",
       sheetRowNumber: 8,
@@ -280,7 +305,7 @@ describe("AVGOVA SOLUTIONS PRIVATE LIMITED — Automated Enrollment, Documents, 
         Domain: ["Generative Al"],
         "Paid amount": ["₹2,500"],
         "Duration (Only put Numbers. eg : Put \"2\" , not  2 months )*": ["2"],
-        "Mobile Number": ["9876500011"],
+        "Phone no     ": ["9876500011"],
         "Notification Consent": ["Yes"],
       },
     };
@@ -302,24 +327,31 @@ describe("AVGOVA SOLUTIONS PRIVATE LIMITED — Automated Enrollment, Documents, 
     expect(Number(detailRes.body.data.invoice.taxAmount)).toBe(0);
     expect(detailRes.body.data.invoiceStatus).toBe("PAID");
 
-    const invoiceMail = sentEmails.slice(before).find((mail) => mail.subject.includes("Invoice"));
+    const batchEmails = sentEmails.slice(before);
+    const invoiceMail = batchEmails.find((mail) => mail.subject.includes("Invoice"));
     expect(invoiceMail?.invoiceStatus).toBe("PAID");
     expect(invoiceMail?.paidAmountFormatted).toContain("2,500.00");
     expect(invoiceMail?.attachments?.[0]?.filename).toContain("Invoice_");
-    expect(sentEmails.slice(before)).toHaveLength(4);
+    expect(batchEmails).toHaveLength(4);
     expect(sentSmsMessages.length).toBe(4);
 
-    // Verify temporary password (mobile number) is bcrypt-hashed, works on login, and enforces force-password-change
+    const activationMail = batchEmails.find((mail) => mail.subject.includes("Account is Ready"));
+    const tempPassword = activationMail?.temporaryPassword;
+    expect(tempPassword).toBeTruthy();
+    expect(tempPassword).not.toBe("9876500011");
+
+    // Verify generated temporary password is bcrypt-hashed, works on login, and enforces force-password-change
     const amanUser = await mockPrisma.user.findFirst({
       where: { email: { equals: "aman.rao.paid@example.test", mode: "insensitive" } },
     });
     expect(amanUser?.status).toBe("ACTIVE");
     expect(amanUser?.mustChangePassword).toBe(true);
-    expect(await bcrypt.compare("9876500011", amanUser!.passwordHash)).toBe(true);
+    expect(await bcrypt.compare(tempPassword!, amanUser!.passwordHash)).toBe(true);
+    expect(await bcrypt.compare("9876500011", amanUser!.passwordHash)).toBe(false);
 
     const tempLogin = await request(app).post("/api/auth/login").send({
       email: "AMAN.RAO.PAID@EXAMPLE.TEST",
-      password: "9876500011",
+      password: tempPassword,
     });
     expect(tempLogin.status).toBe(200);
     expect(tempLogin.body.data.user.mustChangePassword).toBe(true);
@@ -334,7 +366,7 @@ describe("AVGOVA SOLUTIONS PRIVATE LIMITED — Automated Enrollment, Documents, 
     const changeRes = await request(app)
       .post("/api/auth/change-password")
       .set("Authorization", `Bearer ${tempLogin.body.data.accessToken}`)
-      .send({ currentPassword: "9876500011", newPassword: "AmanStrong@2027" });
+      .send({ currentPassword: tempPassword, newPassword: "AmanStrong@2027" });
     expect(changeRes.status).toBe(200);
 
     const allowedCourses = await request(app)

@@ -30,7 +30,7 @@ import {
 import { isGoogleConfigured } from "../../services/google-auth.service";
 import { isMobileNotificationConfigured } from "../../services/mobile-notification.service";
 import { isEmailProviderConfigured } from "../../services/notification.service";
-import { mapGoogleFormSubmission } from "../../services/registration-mapper";
+import { mapGoogleFormSubmission, normalizeDomainLabel } from "../../services/registration-mapper";
 import {
   approveStudentRegistration,
   dispatchRegistrationEmails,
@@ -400,7 +400,8 @@ adminRouter.post(
   validateBody(domainCourseMappingSchema),
   async (req, res, next) => {
     try {
-      const domainKey = req.body.domainLabel.trim().toLowerCase().replace(/\s+/g, " ");
+      const canonicalLabel = normalizeDomainLabel(req.body.domainLabel);
+      const domainKey = canonicalLabel.trim().toLowerCase().replace(/\s+/g, " ");
       const mapping = await prisma.domainCourseMapping.upsert({
         where: { domainKey },
         create: {

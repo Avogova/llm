@@ -111,7 +111,7 @@ function buildMimeMessage(params: {
 
 function effectiveFromAddress(): string {
   return env.smtpHost.toLowerCase().includes("gmail") &&
-    env.emailFrom.includes("avgovasolutions.com")
+    (env.emailFrom.includes("avgovasolutions.com") || env.emailFrom.includes("avigenxsolutions.com"))
     ? `AVGOVA LMS <${env.smtpUser}>`
     : env.emailFrom;
 }

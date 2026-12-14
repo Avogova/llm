@@ -227,17 +227,30 @@ export async function sendRegistrationConfirmationEmail(params: {
   studentCode: string;
   courseName: string;
   courseDuration: string;
+  domainSelected?: string | null;
+  collegeName?: string | null;
+  rollNumber?: string | null;
+  startDate?: Date | null;
 }) {
+  const startLabel = formatEmailDate(params.startDate);
+  const detailsRows = [
+    `<strong>Student / Registration ID:</strong> ${params.studentCode}`,
+    ...(params.rollNumber ? [`<strong>Roll No.:</strong> ${params.rollNumber}`] : []),
+    ...(params.collegeName ? [`<strong>College:</strong> ${params.collegeName}`] : []),
+    ...(params.domainSelected ? [`<strong>Selected Domain:</strong> ${params.domainSelected}`] : []),
+    `<strong>Assigned Course / Program:</strong> ${params.courseName}`,
+    `<strong>Start Date:</strong> ${startLabel}`,
+    `<strong>Duration:</strong> ${params.courseDuration}`,
+  ].join("<br/>");
+
   return sendEmailNotification({
     to: params.to,
     recipientName: params.studentName,
     subject: "Your Registration is Successful – AVGOVA",
     heading: "Registration Confirmed",
     body: `Thank you for registering with <strong>AVGOVA SOLUTIONS PRIVATE LIMITED</strong>.<br/><br/>
-      <strong>Student / Registration ID:</strong> ${params.studentCode}<br/>
-      <strong>Selected Course / Program:</strong> ${params.courseName}<br/>
-      <strong>Duration:</strong> ${params.courseDuration}<br/><br/>
-      Your application has been recorded in our system. You will receive your official Offer Letter, Course Invoice, and LMS Account Activation instructions separately.`,
+      ${detailsRows}<br/><br/>
+      Your application has been recorded in our system. You will receive your official Offer Letter, Course Invoice, and LMS Login / Activation instructions separately.`,
   });
 }
 
@@ -477,7 +490,7 @@ export async function sendInvoiceEmail(params: {
         <strong>Payment Due Date:</strong> ${params.dueDateFormatted}<br/><br/>
         ${env.paymentInstructions}`,
     ctaLabel: "Open Student Portal",
-    ctaUrl: `${env.webUrl.replace(/\/$/, "")}/student/login`,
+    ctaUrl: `${env.webUrl.replace(/\/$/, "")}/student/login/`,
     attachments: [{ filename: params.fileName, content: params.pdfBuffer, contentType: "application/pdf" }],
   });
 }
@@ -487,11 +500,16 @@ export async function sendLmsAccountActivationEmail(params: {
   studentName: string;
   studentCode: string;
   courseName: string;
+  domainSelected?: string | null;
+  collegeName?: string | null;
+  courseDuration?: string | null;
+  startDate?: Date | null;
   activationUrl: string;
   emailOtp?: string;
   temporaryPassword?: string;
 }) {
-  const loginUrl = `${env.webUrl.replace(/\/$/, "")}/student/login`;
+  const loginUrl = `${env.webUrl.replace(/\/$/, "")}/student/login/`;
+  const startLabel = params.startDate ? formatEmailDate(params.startDate) : null;
   const otpBlock = params.emailOtp
     ? `<br/><strong>Verification OTP:</strong> <code style="background:#F1F5F9;padding:3px 8px;border-radius:4px;font-size:15px;">${params.emailOtp}</code> (valid for 24 hours)`
     : "";
@@ -499,6 +517,13 @@ export async function sendLmsAccountActivationEmail(params: {
     ? `<br/><strong>Temporary Password:</strong> <code style="background:#F1F5F9;padding:3px 8px;border-radius:4px;font-size:15px;">${params.temporaryPassword}</code><br/>
       <em>For your security you will be required to set a new password the first time you sign in.</em>`
     : "";
+  const extraRows = [
+    ...(params.collegeName ? [`<strong>College:</strong> ${params.collegeName}`] : []),
+    ...(params.domainSelected ? [`<strong>Domain:</strong> ${params.domainSelected}`] : []),
+    `<strong>Assigned Course:</strong> ${params.courseName}`,
+    ...(startLabel ? [`<strong>Start Date:</strong> ${startLabel}`] : []),
+    ...(params.courseDuration ? [`<strong>Duration:</strong> ${params.courseDuration}`] : []),
+  ].join("<br/>");
 
   return sendEmailNotification({
     to: params.to,
@@ -506,11 +531,16 @@ export async function sendLmsAccountActivationEmail(params: {
     subject: "Your LMS Account is Ready – AVGOVA",
     heading: "Your AVGOVA LMS Account is Ready",
     body: `Your AVGOVA LMS student profile has been provisioned.<br/><br/>
+      <strong>Student Name:</strong> ${params.studentName}<br/>
       <strong>Student ID:</strong> ${params.studentCode}<br/>
       <strong>Username (Email):</strong> ${params.to}<br/>
-      <strong>Program:</strong> ${params.courseName}<br/>
+      ${extraRows}<br/>
       <strong>LMS Login URL:</strong> <a href="${loginUrl}">${loginUrl}</a>${credentialsBlock}${otpBlock}<br/><br/>
-      <strong>Login Instructions:</strong> Sign in with your email and the temporary password above${params.temporaryPassword ? ", then set your own secure password" : " after activating your account"}. For security, permanent passwords are never sent by email.`,
+      <strong>Login Instructions:</strong> ${
+        params.temporaryPassword
+          ? "Sign in at the LMS Login URL above using your email and one-time temporary password, then set your own permanent password when prompted."
+          : "Click the activation button below, verify your email OTP, and set your password. Once activated, sign in anytime at the LMS Login URL above."
+      }`,
     ctaLabel: params.temporaryPassword ? "Sign In to LMS" : "Activate LMS Account & Set Password",
     ctaUrl: params.temporaryPassword ? loginUrl : params.activationUrl,
   });

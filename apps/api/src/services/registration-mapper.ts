@@ -64,14 +64,33 @@ export function normalizeDomainLabel(rawDomain: string): string {
   return DOMAIN_NORMALIZATION_MAP[key] || cleaned;
 }
 
-export function normalizeDurationLabel(rawDuration?: string): string {
-  if (!rawDuration) return "2 Months";
-  const cleaned = rawDuration.trim();
-  if (/^\d+$/.test(cleaned)) {
-    const n = Number(cleaned);
-    return `${n} ${n === 1 ? "Month" : "Months"}`;
+export function normalizeDurationLabel(rawDuration?: string): {
+  label: string;
+  error?: string;
+} {
+  if (!rawDuration || !rawDuration.trim()) {
+    return { label: "2 Months" };
   }
-  return cleaned;
+  const cleaned = rawDuration.trim();
+  if (/^[+-]?\d+(?:\.\d+)?$/.test(cleaned)) {
+    const n = Number(cleaned);
+    if (!Number.isFinite(n) || n <= 0) {
+      return {
+        label: "2 Months",
+        error: "Duration must be a positive number (e.g. 2 or 6).",
+      };
+    }
+    const rounded = Math.round(n);
+    return { label: `${rounded} ${rounded === 1 ? "Month" : "Months"}` };
+  }
+  const unitNum = cleaned.match(/(-?\d+(?:\.\d+)?)/);
+  if (unitNum && Number(unitNum[1]) <= 0) {
+    return {
+      label: "2 Months",
+      error: "Duration must be a positive number.",
+    };
+  }
+  return { label: cleaned };
 }
 
 export function normalizeCollegeType(rawType?: string): string | undefined {
@@ -113,21 +132,34 @@ export function parseFlexibleDate(raw?: string): Date | null {
     // If first part > 12, definitely DD/MM/YYYY; if second part > 12, MM/DD/YYYY; else prefer DD/MM/YYYY (India)
     let month: number;
     let day: number;
-    if (p1 > 12) {
+    if (p1 > 12 && p2 <= 12) {
       day = p1;
       month = p2;
-    } else if (p2 > 12) {
+    } else if (p2 > 12 && p1 <= 12) {
       month = p1;
       day = p2;
+    } else if (p1 > 12 && p2 > 12) {
+      return null;
     } else {
       day = p1;
       month = p2;
     }
 
+    if (month < 1 || month > 12 || day < 1 || day > 31) {
+      return null;
+    }
+
     const d = parts[4]
       ? new Date(year, month - 1, day, hour, minute, second)
       : new Date(Date.UTC(year, month - 1, day));
-    return Number.isNaN(d.getTime()) ? null : d;
+    if (Number.isNaN(d.getTime())) return null;
+    const actualYear = parts[4] ? d.getFullYear() : d.getUTCFullYear();
+    const actualMonth = (parts[4] ? d.getMonth() : d.getUTCMonth()) + 1;
+    const actualDay = parts[4] ? d.getDate() : d.getUTCDate();
+    if (actualYear !== year || actualMonth !== month || actualDay !== day) {
+      return null;
+    }
+    return d;
   }
 
   const parsed = new Date(cleaned);
@@ -141,22 +173,42 @@ function parseConsent(val: unknown): boolean {
   return ["yes", "true", "1", "y", "agree", "accepted", "opt-in", "opt in"].includes(str);
 }
 
-function parseCurrencyAmount(val: unknown): number | undefined {
-  if (typeof val === "number" && Number.isFinite(val) && val > 0) {
-    return Number(val.toFixed(2));
+function parseCurrencyAmount(val: unknown): {
+  amount?: number;
+  error?: string;
+} {
+  if (val === null || val === undefined || val === "") {
+    return {};
+  }
+  if (typeof val === "number") {
+    if (!Number.isFinite(val) || val < 0) {
+      return { error: "Paid amount must be a valid non-negative number." };
+    }
+    return { amount: Number(val.toFixed(2)) };
   }
   const str = cleanString(val);
-  if (!str) return undefined;
+  if (!str) return {};
   const stripped = str.replace(/[,₹$€£\s]|inr|rs\.?/gi, "");
+  if (/^-\d/.test(stripped)) {
+    return { error: "Paid amount must be a valid non-negative number." };
+  }
   const match = stripped.match(/^\d+(?:\.\d{1,2})?$/);
   if (!match) {
     const anyNum = stripped.match(/\d+(?:\.\d{1,2})?/);
-    if (!anyNum) return undefined;
+    if (!anyNum) {
+      return { error: "Paid amount must be a valid non-negative number." };
+    }
     const n = Number(anyNum[0]);
-    return Number.isFinite(n) && n > 0 ? Number(n.toFixed(2)) : undefined;
+    if (!Number.isFinite(n) || n < 0) {
+      return { error: "Paid amount must be a valid non-negative number." };
+    }
+    return { amount: Number(n.toFixed(2)) };
   }
   const n = Number(match[0]);
-  return Number.isFinite(n) && n > 0 ? Number(n.toFixed(2)) : undefined;
+  if (!Number.isFinite(n) || n < 0) {
+    return { error: "Paid amount must be a valid non-negative number." };
+  }
+  return { amount: Number(n.toFixed(2)) };
 }
 
 function pickField(
@@ -210,12 +262,13 @@ export function mapGoogleFormSubmission(
 
   const emailRaw =
     cleanString(payload.email) ||
-    pickField(flatMap, ["email address", "email", "e mail"]);
+    pickField(flatMap, ["email", "e mail"]);
   const email = emailRaw?.toLowerCase();
 
   const mobileNumber =
     cleanString(payload.mobileNumber) ||
     pickField(flatMap, [
+      "phone no",
       "mobile number",
       "phone number",
       "mobile",
@@ -254,6 +307,7 @@ export function mapGoogleFormSubmission(
     pickField(flatMap, ["domain", "course name", "course", "program", "internship"]);
 
   const rawDuration =
+    cleanString(payload.duration) ||
     cleanString(payload.courseDuration) ||
     pickField(flatMap, ["duration", "course duration"]);
 
@@ -265,7 +319,7 @@ export function mapGoogleFormSubmission(
     cleanString(payload.paymentDetails) ||
     pickField(flatMap, ["payment details", "payment reference", "transaction id"]);
 
-  const paidAmount = parseCurrencyAmount(
+  const paidParsed = parseCurrencyAmount(
     payload.paidAmount !== undefined
       ? payload.paidAmount
       : pickField(flatMap, ["paid amount", "amount paid", "fee paid", "paid fee"]),
@@ -290,15 +344,23 @@ export function mapGoogleFormSubmission(
   if (!rawDomain) {
     errors.push("Course / Domain selection is required.");
   }
+  const durationResult = normalizeDurationLabel(rawDuration);
+  if (durationResult.error) {
+    errors.push(durationResult.error);
+  }
+  if (paidParsed.error) {
+    errors.push(paidParsed.error);
+  }
 
   if (errors.length > 0 || !fullName || !email || !rawDomain) {
     return { errors };
   }
 
   const domainSelected = normalizeDomainLabel(rawDomain);
-  const courseDuration = normalizeDurationLabel(rawDuration);
+  const courseDuration = durationResult.label;
   const startDate = parseFlexibleDate(rawStartDate);
   const registrationDate = parseFlexibleDate(rawTimestamp) || new Date();
+  const paidAmount = paidParsed.amount;
 
   const googleResponseId = cleanString(payload.responseId);
   const sheetRowNumber =

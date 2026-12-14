@@ -1,20 +1,61 @@
 /**
  * AVGOVA SOLUTIONS PRIVATE LIMITED – Google Form & Sheet Automated Enrollment Bridge
  *
- * Attach this script to the existing Form Responses Google Spreadsheet:
- * https://docs.google.com/spreadsheets/d/1DCjBA_CLASZtzE52lQ4GQd6hCkNHReIluWeOeRCZ6Nw/edit?gid=1197309852
+ * Attach this script to the linked Form Responses Google Spreadsheet:
+ * https://docs.google.com/spreadsheets/d/1pjhdmJ-Bwx85tAAK-IP3eJz7ew1GZjqSD3HC2ZxlWBQ/edit?gid=1535523702
  *
  * Setup:
  * 1. Open Extensions -> Apps Script in the Google Sheet.
  * 2. Paste this file into Code.gs.
  * 3. In Project Settings -> Script Properties, set:
- *    - WEBHOOK_URL: https://your-api-domain.com/api/registrations/webhook/google-form
- *    - WEBHOOK_SECRET: <same value as GOOGLE_FORM_WEBHOOK_SECRET in LMS .env>
- * 4. Add an Installable Trigger:
- *    - Function: onFormSubmit
- *    - Event source: From spreadsheet
- *    - Event type: On form submit
+ *    - WEBHOOK_URL: https://avigenx-api.onrender.com/api/registrations/webhook/google-form
+ *    - WEBHOOK_SECRET: <same value as GOOGLE_FORM_WEBHOOK_SECRET in Render API env>
+ *    - WRITE_BACK_TO_SHEET: true
+ * 4. Run installTrigger() once (or add an Installable Trigger: onFormSubmit / From spreadsheet / On form submit).
  */
+
+function normalizeHeaderName_(header) {
+  return String(header || "")
+    .toLowerCase()
+    .replace(/\u00a0/g, " ")
+    .replace(/[^a-z0-9]+/g, " ")
+    .trim();
+}
+
+function findFieldByPrefixes_(fields, prefixes) {
+  var keys = Object.keys(fields || {});
+  for (var p = 0; p < prefixes.length; p++) {
+    var target = prefixes[p];
+    for (var i = 0; i < keys.length; i++) {
+      if (normalizeHeaderName_(keys[i]) === target) {
+        var directVal = fields[keys[i]];
+        if (directVal !== "" && directVal !== null && directVal !== undefined) {
+          return directVal;
+        }
+      }
+    }
+  }
+  for (var p2 = 0; p2 < prefixes.length; p2++) {
+    var prefix = prefixes[p2];
+    for (var j = 0; j < keys.length; j++) {
+      var norm = normalizeHeaderName_(keys[j]);
+      if (norm.indexOf(prefix) === 0 || norm.indexOf(prefix) !== -1) {
+        var val = fields[keys[j]];
+        if (val !== "" && val !== null && val !== undefined) {
+          return val;
+        }
+      }
+    }
+  }
+  return "";
+}
+
+function formatCellAsDdMmYyyy_(val, tz) {
+  if (val instanceof Date && !isNaN(val.getTime())) {
+    return Utilities.formatDate(val, tz || Session.getScriptTimeZone() || "Asia/Kolkata", "dd/MM/yyyy");
+  }
+  return String(val === null || val === undefined ? "" : val).trim();
+}
 
 function onFormSubmit(e) {
   var props = PropertiesService.getScriptProperties();
@@ -26,10 +67,13 @@ function onFormSubmit(e) {
     return;
   }
 
-  var sheet = e && e.range ? e.range.getSheet() : SpreadsheetApp.getActiveSpreadsheet().getActiveSheet();
+  var ss = SpreadsheetApp.getActiveSpreadsheet();
+  var tz = ss.getSpreadsheetTimeZone() || "Asia/Kolkata";
+  var sheet = e && e.range ? e.range.getSheet() : ss.getSheetByName("Form Responses 1") || ss.getActiveSheet();
   var rowNumber = e && e.range ? e.range.getRow() : sheet.getLastRow();
-  var headers = sheet.getRange(1, 1, 1, sheet.getLastColumn()).getValues()[0];
-  var rowValues = sheet.getRange(rowNumber, 1, 1, sheet.getLastColumn()).getValues()[0];
+  var lastCol = sheet.getLastColumn();
+  var headers = sheet.getRange(1, 1, 1, lastCol).getValues()[0];
+  var rowValues = sheet.getRange(rowNumber, 1, 1, lastCol).getValues()[0];
 
   var fields = {};
   for (var i = 0; i < headers.length; i++) {
@@ -48,14 +92,52 @@ function onFormSubmit(e) {
     // Spreadsheet onFormSubmit events may not expose FormResponse directly
   }
 
-  var submittedAt = fields["Timestamp"]
-    ? new Date(fields["Timestamp"]).toISOString()
-    : new Date().toISOString();
+  var submittedAt = new Date().toISOString();
+  var rawTs = findFieldByPrefixes_(fields, ["timestamp"]);
+  if (rawTs) {
+    var parsedTs = rawTs instanceof Date ? rawTs : new Date(rawTs);
+    if (!isNaN(parsedTs.getTime())) {
+      submittedAt = parsedTs.toISOString();
+    }
+  }
+
+  var fullName = String(findFieldByPrefixes_(fields, ["full name", "student name", "name"]) || "").trim();
+  var email = String(findFieldByPrefixes_(fields, ["email", "e mail"]) || "").trim().toLowerCase();
+  var mobileNumber = String(findFieldByPrefixes_(fields, ["phone no", "phone number", "mobile number", "phone", "mobile"]) || "").trim();
+  var rollNumber = String(findFieldByPrefixes_(fields, ["roll no", "roll number"]) || "").trim();
+  var collegeName = String(findFieldByPrefixes_(fields, ["college name", "college"]) || "").trim();
+  var collegeType = String(findFieldByPrefixes_(fields, ["collage type", "college type"]) || "").trim();
+  var domain = String(findFieldByPrefixes_(fields, ["domain", "course"]) || "").trim();
+  var startDate = formatCellAsDdMmYyyy_(findFieldByPrefixes_(fields, ["start date"]), tz);
+  var duration = String(findFieldByPrefixes_(fields, ["duration"]) || "").trim();
+  var paidAmount = findFieldByPrefixes_(fields, ["paid amount"]);
+
+  var dedupeSeed = JSON.stringify({
+    email: email,
+    domain: domain,
+    rollNumber: rollNumber,
+    submittedAt: submittedAt,
+    rowNumber: rowNumber
+  });
+  var hashHex = Utilities.computeDigest(Utilities.DigestAlgorithm.SHA_256, dedupeSeed)
+    .map(function (b) { return ("0" + (b & 0xff).toString(16)).slice(-2); })
+    .join("")
+    .slice(0, 16);
 
   var payload = {
-    responseId: responseId || ("sheet_row_" + rowNumber + "_" + Utilities.computeDigest(Utilities.DigestAlgorithm.SHA_256, JSON.stringify(fields)).map(function (b) { return ("0" + (b & 0xff).toString(16)).slice(-2); }).join("").slice(0, 16)),
+    responseId: responseId || ("sheet_row_" + rowNumber + "_" + hashHex),
     sheetRowNumber: rowNumber,
     submittedAt: submittedAt,
+    fullName: fullName,
+    email: email,
+    mobileNumber: mobileNumber,
+    rollNumber: rollNumber,
+    collegeName: collegeName,
+    collegeType: collegeType,
+    domain: domain,
+    startDate: startDate,
+    duration: duration,
+    paidAmount: paidAmount === "" ? undefined : paidAmount,
     namedValues: e && e.namedValues ? e.namedValues : fields,
     fields: fields
   };
@@ -79,12 +161,17 @@ function onFormSubmit(e) {
     muteHttpExceptions: true
   };
 
-  var response = UrlFetchApp.fetch(webhookUrl, options);
-  var statusCode = response.getResponseCode();
-  var responseText = response.getContentText();
-  Logger.log("AVGOVA LMS webhook status: " + statusCode + " -> " + responseText);
+  try {
+    var response = UrlFetchApp.fetch(webhookUrl, options);
+    var statusCode = response.getResponseCode();
+    var responseText = response.getContentText();
+    Logger.log("AVGOVA LMS webhook row=" + rowNumber + " status=" + statusCode);
 
-  writeBackSyncStatus(sheet, rowNumber, headers, statusCode, responseText);
+    writeBackSyncStatus(sheet, rowNumber, headers, statusCode, responseText);
+  } catch (err) {
+    Logger.log("AVGOVA LMS webhook fetch error on row=" + rowNumber + ": " + String(err));
+    writeBackSyncStatus(sheet, rowNumber, headers, 0, JSON.stringify({ message: String(err) }));
+  }
 }
 
 /**
@@ -124,18 +211,24 @@ function writeBackSyncStatus(sheet, rowNumber, headers, statusCode, responseText
       sheet.getRange(rowNumber, col + 1).setValue(value);
     });
   } catch (err) {
-    Logger.log("writeBackSyncStatus error: " + err);
+    Logger.log("writeBackSyncStatus error: " + String(err));
   }
 }
 
-/** Run once to install the onFormSubmit trigger programmatically. */
+/** Run once to install the onFormSubmit trigger programmatically (dedupes existing trigger). */
 function installTrigger() {
   var ss = SpreadsheetApp.getActiveSpreadsheet();
+  var existing = ScriptApp.getProjectTriggers();
+  for (var i = 0; i < existing.length; i++) {
+    if (existing[i].getHandlerFunction() === "onFormSubmit") {
+      ScriptApp.deleteTrigger(existing[i]);
+    }
+  }
   ScriptApp.newTrigger("onFormSubmit")
     .forSpreadsheet(ss)
     .onFormSubmit()
     .create();
-  Logger.log("Form-submit trigger installed.");
+  Logger.log("Form-submit trigger installed for onFormSubmit.");
 }
 
 /**
@@ -143,15 +236,13 @@ function installTrigger() {
  * Safe to run repeatedly — the LMS deduplicates by responseId/idempotencyKey.
  */
 function retryFailedRows() {
-  var sheet = SpreadsheetApp.getActiveSpreadsheet().getActiveSheet();
+  var ss = SpreadsheetApp.getActiveSpreadsheet();
+  var sheet = ss.getSheetByName("Form Responses 1") || ss.getActiveSheet();
   var lastRow = sheet.getLastRow();
   if (lastRow < 2) return;
 
   var headers = sheet.getRange(1, 1, 1, sheet.getLastColumn()).getValues()[0];
-  var statusCol = -1;
-  for (var h = 0; h < headers.length; h++) {
-    if (String(headers[h]).trim() === "LMS Sync Status") { statusCol = h; break; }
-  }
+  var statusCol = headers.indexOf("LMS Sync Status");
   if (statusCol === -1) { Logger.log("No 'LMS Sync Status' column found."); return; }
 
   for (var r = 2; r <= lastRow; r++) {
@@ -164,18 +255,27 @@ function retryFailedRows() {
 
 /**
  * Optional manual helper to backfill existing rows in the spreadsheet safely.
- * Because the LMS backend enforces idempotencyKey, already-imported rows are safely skipped.
+ * Rows already marked "SYNCED" in "LMS Sync Status" are skipped; backend also
+ * enforces idempotencyKey so duplicates are ignored.
  */
 function backfillExistingRegistrations() {
-  var sheet = SpreadsheetApp.getActiveSpreadsheet().getActiveSheet();
+  var ss = SpreadsheetApp.getActiveSpreadsheet();
+  var sheet = ss.getSheetByName("Form Responses 1") || ss.getActiveSheet();
   var lastRow = sheet.getLastRow();
   if (lastRow < 2) return;
 
+  var headers = sheet.getRange(1, 1, 1, sheet.getLastColumn()).getValues()[0];
+  var statusCol = headers.indexOf("LMS Sync Status");
+
   for (var r = 2; r <= lastRow; r++) {
+    if (statusCol !== -1) {
+      var syncStatus = String(sheet.getRange(r, statusCol + 1).getValue() || "").trim();
+      if (syncStatus === "SYNCED") continue;
+    }
     onFormSubmit({
       range: sheet.getRange(r, 1)
     });
-    Utilities.sleep(300);
+    Utilities.sleep(400);
   }
 }
 
@@ -183,7 +283,7 @@ function backfillExistingRegistrations() {
  * Optional Drive PDF Uploader Web App (for personal Gmail My Drive folders,
  * since Google Service Accounts have 0 GB personal My Drive quota).
  * Deploy -> New deployment -> Web app -> Execute as: Me -> Who has access: Anyone.
- * Then set GOOGLE_DRIVE_APPS_SCRIPT_URL in .env to the Web App URL.
+ * Then set GOOGLE_DRIVE_APPS_SCRIPT_URL in Render env to the Web App URL.
  */
 function doPost(e) {
   try {

@@ -81,9 +81,9 @@ export const env = {
   ),
   googleServiceAccountJson: process.env.GOOGLE_SERVICE_ACCOUNT_JSON || "",
   googleSpreadsheetId:
-    process.env.GOOGLE_SPREADSHEET_ID || "1DCjBA_CLASZtzE52lQ4GQd6hCkNHReIluWeOeRCZ6Nw",
+    process.env.GOOGLE_SPREADSHEET_ID || "1pjhdmJ-Bwx85tAAK-IP3eJz7ew1GZjqSD3HC2ZxlWBQ",
   googleSpreadsheetTabName: process.env.GOOGLE_SPREADSHEET_TAB_NAME || "Form Responses 1",
-  googleSpreadsheetGid: process.env.GOOGLE_SPREADSHEET_GID || "1197309852",
+  googleSpreadsheetGid: process.env.GOOGLE_SPREADSHEET_GID || "1535523702",
   googleDriveFolderId:
     process.env.GOOGLE_DRIVE_FOLDER_ID || "1aKTdb5SjV76qWxME0ISo-PuXUlry1BA-",
   googleDriveAppsScriptUrl: process.env.GOOGLE_DRIVE_APPS_SCRIPT_URL || "",

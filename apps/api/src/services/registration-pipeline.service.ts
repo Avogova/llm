@@ -44,6 +44,7 @@ import {
 } from "./notification.service";
 import {
   mapGoogleFormSubmission,
+  normalizeDomainLabel,
   NormalizedRegistrationInput,
 } from "./registration-mapper";
 
@@ -53,6 +54,28 @@ function sha256(value: string): string {
 
 function generateSixDigitOtp(): string {
   return String(crypto.randomInt(100000, 999999));
+}
+
+function generateTemporaryPassword(): string {
+  const upper = "ABCDEFGHJKLMNPQRSTUVWXYZ";
+  const lower = "abcdefghijkmnopqrstuvwxyz";
+  const digits = "23456789";
+  const symbols = "@#$%";
+  const all = upper + lower + digits + symbols;
+  const chars = [
+    upper[crypto.randomInt(0, upper.length)],
+    lower[crypto.randomInt(0, lower.length)],
+    digits[crypto.randomInt(0, digits.length)],
+    symbols[crypto.randomInt(0, symbols.length)],
+  ];
+  for (let i = chars.length; i < 12; i++) {
+    chars.push(all[crypto.randomInt(0, all.length)]);
+  }
+  for (let i = chars.length - 1; i > 0; i--) {
+    const j = crypto.randomInt(0, i + 1);
+    [chars[i], chars[j]] = [chars[j], chars[i]];
+  }
+  return chars.join("");
 }
 
 async function generateUniqueCode(
@@ -120,7 +143,10 @@ export async function resolveCourseForDomain(
     if (direct) return { course: direct, mapping: null };
   }
 
-  const normalizedKey = domainSelected.trim().toLowerCase().replace(/\s+/g, " ");
+  const normalizedKey = normalizeDomainLabel(domainSelected)
+    .trim()
+    .toLowerCase()
+    .replace(/\s+/g, " ");
   const mapping = await prisma.domainCourseMapping.findUnique({
     where: { domainKey: normalizedKey },
     include: { course: { include: { category: true } } },
@@ -197,6 +223,7 @@ async function ensureStudentAccountAndToken(registrationId: string): Promise<{
   isNewAccount: boolean;
   activationUrl?: string;
   emailOtp?: string;
+  temporaryPassword?: string;
   lmsAccountStatus: LmsAccountStatus;
 }> {
   const reg = await prisma.studentRegistration.findUnique({
@@ -275,13 +302,15 @@ async function ensureStudentAccountAndToken(registrationId: string): Promise<{
     };
   }
 
-  // New student account. When the form captured a mobile number, the temporary
-  // password is that number (bcrypt-hashed only) and the account is ACTIVE with
-  // a mandatory first-login password change. Without a mobile number we fall
-  // back to an unguessable secret + OTP activation so no usable password exists.
+  // New student account. When the form captured a phone/mobile number,
+  // generate a cryptographically random one-time temporary password (bcrypt-hashed
+  // only, never persisted in plaintext) with ACTIVE status and mandatory
+  // first-login password change. Without a phone number, fall back to an
+  // unguessable secret + email OTP activation link.
   const hasMobile = Boolean(reg.mobileNumber && reg.mobileNumber.trim().length >= 4);
-  const passwordHash = hasMobile
-    ? await bcrypt.hash(reg.mobileNumber!.trim(), 12)
+  const temporaryPassword = hasMobile ? generateTemporaryPassword() : undefined;
+  const passwordHash = temporaryPassword
+    ? await bcrypt.hash(temporaryPassword, 12)
     : await bcrypt.hash(crypto.randomBytes(32).toString("hex"), 12);
 
   const createdUser = await prisma.user.create({
@@ -326,6 +355,7 @@ async function ensureStudentAccountAndToken(registrationId: string): Promise<{
     isNewAccount: true,
     activationUrl: issued.activationUrl,
     emailOtp: issued.emailOtp,
+    temporaryPassword,
     lmsAccountStatus: hasMobile ? LmsAccountStatus.ACTIVE : LmsAccountStatus.PENDING_ACTIVATION,
   };
 }
@@ -725,6 +755,7 @@ export async function dispatchRegistrationEmails(params: {
   invoiceFileName?: string;
   activationUrl?: string;
   emailOtp?: string;
+  temporaryPassword?: string;
 }) {
   const reg = await prisma.studentRegistration.findUnique({
     where: { id: params.registrationId },
@@ -757,7 +788,15 @@ export async function dispatchRegistrationEmails(params: {
 
   let activationUrl = params.activationUrl;
   let emailOtp = params.emailOtp;
-  if (!activationUrl && reg.userId && reg.lmsAccountStatus !== LmsAccountStatus.ACTIVE && reg.lmsAccountStatus !== LmsAccountStatus.LINKED_EXISTING) {
+  const temporaryPassword = params.temporaryPassword;
+  const needsActivationFallback =
+    !activationUrl &&
+    !temporaryPassword &&
+    reg.userId &&
+    ((reg.lmsAccountStatus !== LmsAccountStatus.ACTIVE &&
+      reg.lmsAccountStatus !== LmsAccountStatus.LINKED_EXISTING) ||
+      Boolean(reg.user?.mustChangePassword));
+  if (needsActivationFallback && reg.userId) {
     const issued = await issueActivationTokenAndOtp(reg.userId, reg.id, reg.email);
     activationUrl = issued.activationUrl;
     emailOtp = issued.emailOtp;
@@ -772,6 +811,10 @@ export async function dispatchRegistrationEmails(params: {
     studentCode: reg.studentCode,
     courseName: reg.courseName,
     courseDuration: reg.courseDuration,
+    domainSelected: reg.domainSelected,
+    collegeName: reg.collegeName,
+    rollNumber: reg.rollNumber,
+    startDate: reg.startDate,
   });
 
   await pause(1200);
@@ -822,10 +865,13 @@ export async function dispatchRegistrationEmails(params: {
     studentName: reg.fullName,
     studentCode: reg.studentCode,
     courseName: reg.courseName,
-    activationUrl: activationUrl || `${env.webUrl.replace(/\/$/, "")}/student/login`,
+    domainSelected: reg.domainSelected,
+    collegeName: reg.collegeName,
+    courseDuration: reg.courseDuration,
+    startDate: reg.startDate,
+    activationUrl: activationUrl || `${env.webUrl.replace(/\/$/, "")}/student/login/`,
     emailOtp,
-    temporaryPassword:
-      reg.user?.mustChangePassword && reg.mobileNumber ? reg.mobileNumber.trim() : undefined,
+    temporaryPassword,
   });
 
   const emailResults = [
@@ -1114,10 +1160,12 @@ export async function processNewRegistrationPipeline(
   // 3. Provision or link LMS student account (safe from failures so registration is always retained)
   let activationUrl: string | undefined;
   let emailOtp: string | undefined;
+  let temporaryPassword: string | undefined;
   try {
     const acct = await ensureStudentAccountAndToken(registration.id);
     activationUrl = acct.activationUrl;
     emailOtp = acct.emailOtp;
+    temporaryPassword = acct.temporaryPassword;
 
     await prisma.invoice.update({
       where: { registrationId: registration.id },
@@ -1168,6 +1216,7 @@ export async function processNewRegistrationPipeline(
       invoiceFileName: docs?.invoiceFileName,
       activationUrl,
       emailOtp,
+      temporaryPassword,
     });
   } catch (err) {
     await prisma.studentRegistration.update({

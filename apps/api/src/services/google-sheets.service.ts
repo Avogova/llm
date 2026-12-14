@@ -253,7 +253,9 @@ export async function syncRegistrationToGoogleSheet(
       }
       if (norm === "full name") return data.fullName;
       if (norm === "email" || norm === "email address") return data.email;
-      if (norm === "mobile number" || norm === "phone") return data.mobileNumber || "";
+      if (norm === "mobile number" || norm === "phone" || norm === "phone no") {
+        return data.mobileNumber || "";
+      }
       if (norm === "domain" || norm === "course name") return data.domainSelected;
       if (norm.startsWith("duration")) return data.courseDuration;
 

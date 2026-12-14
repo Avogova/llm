@@ -384,6 +384,7 @@ export const googleFormWebhookSchema = z.object({
   address: z.string().trim().max(500).optional(),
   domain: z.string().trim().max(160).optional(),
   courseName: z.string().trim().max(180).optional(),
+  duration: z.union([z.string().trim().max(80), z.coerce.number()]).optional(),
   courseDuration: z.string().trim().max(80).optional(),
   startDate: z.string().trim().max(60).optional(),
   paidAmount: z.union([z.coerce.number(), z.string()]).optional(),
