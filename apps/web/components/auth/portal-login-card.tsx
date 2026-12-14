@@ -150,30 +150,30 @@ export function PortalLoginCard({ expectedRole }: { expectedRole: UserRole }) {
           ) : null}
 
           <div className="mt-5 flex flex-wrap items-center justify-center gap-3 border-t border-border pt-4 text-xs text-muted-foreground">
-            <a href="/" className="hover:text-foreground hover:underline">
+            <Link href="/" className="hover:text-foreground hover:underline">
               Home
-            </a>
+            </Link>
             <span>&middot;</span>
-            <a
+            <Link
               href="/student/login"
               className="hover:text-foreground hover:underline"
             >
               Student
-            </a>
+            </Link>
             <span>&middot;</span>
-            <a
+            <Link
               href="/mentor/login"
               className="hover:text-foreground hover:underline"
             >
               Mentor
-            </a>
+            </Link>
             <span>&middot;</span>
-            <a
+            <Link
               href="/admin/login"
               className="hover:text-foreground hover:underline"
             >
               Admin
-            </a>
+            </Link>
           </div>
         </CardContent>
       </Card>
