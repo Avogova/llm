@@ -51,6 +51,7 @@ export async function authenticate(req: Request, _res: Response, next: NextFunct
         fullName: true,
         role: true,
         status: true,
+        mustChangePassword: true,
         mentorProfile: { select: { approvalStatus: true } },
       },
     });
@@ -63,6 +64,20 @@ export async function authenticate(req: Request, _res: Response, next: NextFunct
     }
     if (user.status === AccountStatus.REJECTED) {
       throw new ForbiddenError("Your AVGOVA LMS application was rejected");
+    }
+
+    if (user.mustChangePassword) {
+      const url = req.originalUrl || "";
+      const allowed =
+        url.includes("/auth/change-password") ||
+        url.includes("/auth/logout") ||
+        url.includes("/auth/refresh") ||
+        url.includes("/users/me");
+      if (!allowed) {
+        throw new ForbiddenError(
+          "PASSWORD_CHANGE_REQUIRED: You must set a new password before accessing the LMS",
+        );
+      }
     }
 
     req.user = {

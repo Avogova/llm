@@ -318,6 +318,11 @@ export const adminResetPasswordSchema = z.object({
   newPassword: passwordRule,
 });
 
+export const changePasswordSchema = z.object({
+  currentPassword: z.string().min(1, "Current password is required"),
+  newPassword: passwordRule,
+});
+
 export const createReviewSchema = z.object({
   reviewerName: z.string().trim().min(2, "Name must be at least 2 characters").max(100),
   reviewerRole: z.string().trim().min(2).max(100).default("Learner"),

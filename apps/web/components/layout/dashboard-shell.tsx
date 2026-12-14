@@ -51,6 +51,8 @@ export function DashboardShell({
     if (!loading) {
       if (!user || user.role !== roleRequired) {
         router.replace(getLoginPathForRole(roleRequired));
+      } else if (user.mustChangePassword) {
+        router.replace("/change-password");
       }
     }
   }, [user, loading, roleRequired, router]);

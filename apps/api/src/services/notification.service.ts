@@ -488,25 +488,30 @@ export async function sendLmsAccountActivationEmail(params: {
   courseName: string;
   activationUrl: string;
   emailOtp?: string;
+  temporaryPassword?: string;
 }) {
   const loginUrl = `${env.webUrl}/student/login`;
   const otpBlock = params.emailOtp
     ? `<br/><strong>Verification OTP:</strong> <code style="background:#F1F5F9;padding:3px 8px;border-radius:4px;font-size:15px;">${params.emailOtp}</code> (valid for 24 hours)`
+    : "";
+  const credentialsBlock = params.temporaryPassword
+    ? `<br/><strong>Temporary Password:</strong> <code style="background:#F1F5F9;padding:3px 8px;border-radius:4px;font-size:15px;">${params.temporaryPassword}</code><br/>
+      <em>For your security you will be required to set a new password the first time you sign in.</em>`
     : "";
 
   return sendEmailNotification({
     to: params.to,
     recipientName: params.studentName,
     subject: "Your LMS Account is Ready – AVGOVA",
-    heading: "Activate Your AVGOVA LMS Account",
+    heading: "Your AVGOVA LMS Account is Ready",
     body: `Your AVGOVA LMS student profile has been provisioned.<br/><br/>
       <strong>Student ID:</strong> ${params.studentCode}<br/>
       <strong>Username (Email):</strong> ${params.to}<br/>
       <strong>Program:</strong> ${params.courseName}<br/>
-      <strong>LMS Login URL:</strong> <a href="${loginUrl}">${loginUrl}</a>${otpBlock}<br/><br/>
-      <strong>Login Instructions:</strong> Click the button below to verify your account, set your own secure password, and sign in to your Student Portal. For security, we never send passwords in plain text.`,
-    ctaLabel: "Activate LMS Account & Set Password",
-    ctaUrl: params.activationUrl,
+      <strong>LMS Login URL:</strong> <a href="${loginUrl}">${loginUrl}</a>${credentialsBlock}${otpBlock}<br/><br/>
+      <strong>Login Instructions:</strong> Sign in with your email and the temporary password above${params.temporaryPassword ? ", then set your own secure password" : " after activating your account"}. For security, permanent passwords are never sent by email.`,
+    ctaLabel: params.temporaryPassword ? "Sign In to LMS" : "Activate LMS Account & Set Password",
+    ctaUrl: params.temporaryPassword ? loginUrl : params.activationUrl,
   });
 }
 

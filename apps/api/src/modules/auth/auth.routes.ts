@@ -10,6 +10,7 @@ import {
 } from "@prisma/client";
 import {
   activateAccountSchema,
+  changePasswordSchema,
   loginSchema,
   refreshSchema,
   registerSchema,
@@ -18,6 +19,7 @@ import {
 } from "@avigenx/shared";
 import { prisma } from "../../config/prisma";
 import { env } from "../../config/env";
+import { authenticate } from "../../middleware/auth";
 import { validateBody } from "../../middleware/validate";
 import { authRateLimiter } from "../../middleware/rateLimit";
 import {
@@ -212,6 +214,11 @@ router.post("/login", authRateLimiter, validateBody(loginSchema), async (req, re
       throw new ForbiddenError("Your account application was not approved.");
     }
 
+    await prisma.user.update({
+      where: { id: user.id },
+      data: { lastLoginAt: new Date() },
+    });
+
     const { accessToken, refreshToken } = await issueSessionTokens({
       user,
       userAgent: req.headers["user-agent"],
@@ -230,6 +237,7 @@ router.post("/login", authRateLimiter, validateBody(loginSchema), async (req, re
           role: user.role,
           status: user.status,
           avatarUrl: user.avatarUrl,
+          mustChangePassword: user.mustChangePassword,
           mentorApprovalStatus: user.mentorProfile?.approvalStatus ?? null,
         },
         accessToken,
@@ -241,6 +249,39 @@ router.post("/login", authRateLimiter, validateBody(loginSchema), async (req, re
     next(err);
   }
 });
+
+router.post(
+  "/change-password",
+  authenticate,
+  authRateLimiter,
+  validateBody(changePasswordSchema),
+  async (req, res, next) => {
+    try {
+      const { currentPassword, newPassword } = req.body;
+      const user = await prisma.user.findUnique({ where: { id: req.user!.id } });
+      if (!user) throw new UnauthorizedError("User account no longer exists");
+
+      const valid = await bcrypt.compare(currentPassword, user.passwordHash);
+      if (!valid) {
+        throw new BadRequestError("Current password is incorrect");
+      }
+
+      const passwordHash = await bcrypt.hash(newPassword, 12);
+      await prisma.user.update({
+        where: { id: user.id },
+        data: {
+          passwordHash,
+          mustChangePassword: false,
+          passwordChangedAt: new Date(),
+        },
+      });
+
+      return sendSuccess(res, { changed: true }, "Password updated successfully");
+    } catch (err) {
+      next(err);
+    }
+  },
+);
 
 router.post("/refresh", validateBody(refreshSchema), async (req, res, next) => {
   try {

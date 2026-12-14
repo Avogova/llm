@@ -77,6 +77,12 @@ export function PortalLoginCard({ expectedRole }: { expectedRole: UserRole }) {
         return;
       }
 
+      if (user.mustChangePassword) {
+        toast.info("Please set a new password to continue");
+        router.push("/change-password");
+        return;
+      }
+
       toast.success(`Welcome back, ${user.fullName}`);
       router.push(nextUrl || getDashboardPathForRole(user.role));
     } catch (err: any) {

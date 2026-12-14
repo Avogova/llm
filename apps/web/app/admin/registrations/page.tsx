@@ -106,10 +106,19 @@ interface RegistrationItem {
   sheetSyncStatus: string;
   lastError?: string | null;
   rejectionReason?: string | null;
+  rawPayload?: Record<string, unknown> | null;
   createdAt: string;
   course?: { id: string; title: string; courseType: string; price: string | number } | null;
   invoice?: InvoiceRecord | null;
-  user?: { id: string; email: string; status: string; studentCode?: string | null } | null;
+  user?: {
+    id: string;
+    email: string;
+    status: string;
+    studentCode?: string | null;
+    mustChangePassword?: boolean | null;
+    passwordChangedAt?: string | null;
+    lastLoginAt?: string | null;
+  } | null;
   deliveryLogs?: Array<{
     id: string;
     channel: string;
@@ -300,6 +309,57 @@ export default function AdminRegistrationsPage() {
     } catch (err: any) {
       toast.error(err.message || "PDF download failed");
     }
+  }
+
+  async function handleExportCsv() {
+    try {
+      const qs = new URLSearchParams();
+      if (search.trim()) qs.set("search", search.trim());
+      if (statusFilter) qs.set("status", statusFilter);
+      if (courseFilter.trim()) qs.set("course", courseFilter.trim());
+
+      const { accessToken } = getStoredTokens();
+      const resp = await fetch(`${API_BASE_URL}/registrations/admin/export?${qs.toString()}`, {
+        headers: {
+          ...(accessToken ? { Authorization: `Bearer ${accessToken}` } : {}),
+          "x-portal-auth": "bearer",
+        },
+        credentials: "include",
+      });
+      if (!resp.ok) throw new Error(`Export failed (${resp.status})`);
+      const blob = await resp.blob();
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement("a");
+      a.href = url;
+      a.download = `registrations-${new Date().toISOString().slice(0, 10)}.csv`;
+      document.body.appendChild(a);
+      a.click();
+      a.remove();
+      URL.revokeObjectURL(url);
+      toast.success("Registrations exported");
+    } catch (err: any) {
+      toast.error(err.message || "Export failed");
+    }
+  }
+
+  async function handleToggleAccount(reg: RegistrationItem) {
+    if (!reg.user?.id) return;
+    const deactivating = reg.user.status !== "SUSPENDED";
+    const ok = window.confirm(
+      deactivating
+        ? `Deactivate the LMS account for ${reg.fullName} (${reg.email})? They will not be able to log in.`
+        : `Reactivate the LMS account for ${reg.fullName} (${reg.email})?`,
+    );
+    if (!ok) return;
+    await runRowAction(
+      reg.id,
+      `acct-${reg.id}`,
+      () =>
+        apiFetch(`/registrations/admin/${reg.id}/${deactivating ? "deactivate-account" : "reactivate-account"}`, {
+          method: "POST",
+        }),
+      deactivating ? "Account deactivated" : "Account reactivated",
+    );
   }
 
   async function runRowAction(
@@ -784,6 +844,9 @@ export default function AdminRegistrationsPage() {
           <option value="APPROVED">Approved</option>
           <option value="REJECTED">Rejected</option>
         </Select>
+        <Button variant="outline" size="sm" onClick={handleExportCsv}>
+          <Download className="h-3.5 w-3.5" /> Export CSV
+        </Button>
         <Button variant="outline" size="sm" onClick={loadData}>
           <RefreshCw className="h-3.5 w-3.5" /> Refresh
         </Button>
@@ -959,6 +1022,12 @@ export default function AdminRegistrationsPage() {
                     <div className="flex items-center gap-2">
                       <h2 className="text-xl font-bold">{selected.fullName}</h2>
                       <Badge variant="navy">{selected.studentCode}</Badge>
+                      {selected.user?.mustChangePassword ? (
+                        <Badge variant="warning">Password change pending</Badge>
+                      ) : null}
+                      {selected.user?.lastLoginAt ? (
+                        <Badge variant="outline">Last login {formatDateTime(selected.user.lastLoginAt)}</Badge>
+                      ) : null}
                     </div>
                     <p className="text-xs text-muted-foreground">
                       {selected.email} &middot; Registered {formatDateTime(selected.registrationDate)} (
@@ -1081,6 +1150,16 @@ export default function AdminRegistrationsPage() {
                   >
                     <KeyRound className="h-3.5 w-3.5" /> Get Activation Link & OTP
                   </Button>
+                  {selected.user?.id ? (
+                    <Button
+                      size="sm"
+                      variant={selected.user.status === "SUSPENDED" ? "outline" : "destructive"}
+                      disabled={actionBusy === `acct-${selected.id}`}
+                      onClick={() => handleToggleAccount(selected)}
+                    >
+                      {selected.user.status === "SUSPENDED" ? "Reactivate Account" : "Deactivate Account"}
+                    </Button>
+                  ) : null}
                 </div>
 
                 {generatedActivation ? (
@@ -1375,6 +1454,24 @@ export default function AdminRegistrationsPage() {
                         </Button>
                       </div>
                     </form>
+                  </CardContent>
+                </Card>
+
+                {/* Original Google Sheets submission data */}
+                <Card>
+                  <CardHeader>
+                    <CardTitle className="text-sm">Original Google Sheets Data</CardTitle>
+                  </CardHeader>
+                  <CardContent>
+                    {selected.rawPayload && Object.keys(selected.rawPayload).length > 0 ? (
+                      <pre className="max-h-64 overflow-auto rounded-lg bg-muted/50 p-3 text-[11px] leading-relaxed">
+                        {JSON.stringify(selected.rawPayload, null, 2)}
+                      </pre>
+                    ) : (
+                      <p className="text-xs text-muted-foreground">
+                        No raw sheet payload stored for this registration.
+                      </p>
+                    )}
                   </CardContent>
                 </Card>
 

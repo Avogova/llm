@@ -25,6 +25,8 @@ router.get("/me", authenticate, async (req, res, next) => {
         status: true,
         avatarUrl: true,
         phone: true,
+        mustChangePassword: true,
+        lastLoginAt: true,
         createdAt: true,
         mentorProfile: true,
         studentProfile: true,

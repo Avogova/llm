@@ -18,6 +18,8 @@ export interface AuthUser {
   status: AccountStatus;
   avatarUrl?: string | null;
   phone?: string | null;
+  mustChangePassword?: boolean | null;
+  lastLoginAt?: string | null;
   mentorApprovalStatus?: MentorApprovalStatus | null;
   mentorProfile?: {
     id: string;

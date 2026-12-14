@@ -274,10 +274,14 @@ async function ensureStudentAccountAndToken(registrationId: string): Promise<{
     };
   }
 
-  // New student account: never use mobile number as password!
-  // Store an unguessable random hash until the student activates and sets their own password.
-  const unguessableSecret = crypto.randomBytes(32).toString("hex");
-  const passwordHash = await bcrypt.hash(unguessableSecret, 12);
+  // New student account. When the form captured a mobile number, the temporary
+  // password is that number (bcrypt-hashed only) and the account is ACTIVE with
+  // a mandatory first-login password change. Without a mobile number we fall
+  // back to an unguessable secret + OTP activation so no usable password exists.
+  const hasMobile = Boolean(reg.mobileNumber && reg.mobileNumber.trim().length >= 4);
+  const passwordHash = hasMobile
+    ? await bcrypt.hash(reg.mobileNumber!.trim(), 12)
+    : await bcrypt.hash(crypto.randomBytes(32).toString("hex"), 12);
 
   const createdUser = await prisma.user.create({
     data: {
@@ -287,7 +291,8 @@ async function ensureStudentAccountAndToken(registrationId: string): Promise<{
       studentCode: reg.studentCode,
       phone: reg.mobileNumber || null,
       role: Role.STUDENT,
-      status: AccountStatus.PENDING,
+      status: hasMobile ? AccountStatus.ACTIVE : AccountStatus.PENDING,
+      mustChangePassword: hasMobile,
       studentProfile: {
         create: {
           education: reg.qualification || null,
@@ -303,13 +308,15 @@ async function ensureStudentAccountAndToken(registrationId: string): Promise<{
     },
   });
 
-  const issued = await issueActivationTokenAndOtp(createdUser.id, reg.id, createdUser.email);
+  const issued = hasMobile
+    ? { rawToken: "", activationUrl: undefined as string | undefined, emailOtp: undefined as string | undefined }
+    : await issueActivationTokenAndOtp(createdUser.id, reg.id, createdUser.email);
 
   await prisma.studentRegistration.update({
     where: { id: reg.id },
     data: {
       userId: createdUser.id,
-      lmsAccountStatus: LmsAccountStatus.PENDING_ACTIVATION,
+      lmsAccountStatus: hasMobile ? LmsAccountStatus.ACTIVE : LmsAccountStatus.PENDING_ACTIVATION,
     },
   });
 
@@ -318,7 +325,7 @@ async function ensureStudentAccountAndToken(registrationId: string): Promise<{
     isNewAccount: true,
     activationUrl: issued.activationUrl,
     emailOtp: issued.emailOtp,
-    lmsAccountStatus: LmsAccountStatus.PENDING_ACTIVATION,
+    lmsAccountStatus: hasMobile ? LmsAccountStatus.ACTIVE : LmsAccountStatus.PENDING_ACTIVATION,
   };
 }
 
@@ -720,7 +727,7 @@ export async function dispatchRegistrationEmails(params: {
 }) {
   const reg = await prisma.studentRegistration.findUnique({
     where: { id: params.registrationId },
-    include: { invoice: true },
+    include: { invoice: true, user: { select: { mustChangePassword: true } } },
   });
   if (!reg) throw new Error("Registration not found");
 
@@ -816,6 +823,8 @@ export async function dispatchRegistrationEmails(params: {
     courseName: reg.courseName,
     activationUrl: activationUrl || `${env.webUrl}/student/login`,
     emailOtp,
+    temporaryPassword:
+      reg.user?.mustChangePassword && reg.mobileNumber ? reg.mobileNumber : undefined,
   });
 
   const emailResults = [

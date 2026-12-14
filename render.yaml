@@ -42,6 +42,9 @@ services:
         value: "15m"
       - key: JWT_REFRESH_EXPIRES_IN
         value: "7d"
+      - key: GOOGLE_FORM_WEBHOOK_SECRET
+        sync: false
+      # GOOGLE_SPREADSHEET_ID / GOOGLE_SHEET_GID / GOOGLE_SERVICE_ACCOUNT_* — only needed for sheet polling/sync
       # Optional integrations — add later in the Render dashboard if needed:
       # RAZORPAY_KEY_ID / RAZORPAY_KEY_SECRET / RAZORPAY_WEBHOOK_SECRET
       # RESEND_API_KEY or SMTP_HOST/SMTP_PORT/SMTP_SECURE/SMTP_USER/SMTP_PASS/EMAIL_FROM

@@ -2,6 +2,7 @@ import crypto from "node:crypto";
 import fs from "node:fs";
 import { Router } from "express";
 import {
+  AccountStatus,
   DeliveryStatus,
   EnrollmentStatus,
   InvoiceStatus,
@@ -309,7 +310,16 @@ adminRouter.get("/", async (req, res, next) => {
         include: {
           course: { select: { id: true, title: true, courseType: true, price: true } },
           invoice: true,
-          user: { select: { id: true, email: true, status: true, studentCode: true } },
+          user: {
+            select: {
+              id: true,
+              email: true,
+              status: true,
+              studentCode: true,
+              mustChangePassword: true,
+              lastLoginAt: true,
+            },
+          },
         },
       }),
       prisma.studentRegistration.count({ where: where as any }),
@@ -425,6 +435,113 @@ adminRouter.delete("/domain-mappings/:mappingId", async (req, res, next) => {
   }
 });
 
+adminRouter.get("/export", async (req, res, next) => {
+  try {
+    const search = (req.query.search as string | undefined)?.trim();
+    const status = req.query.status as RegistrationStatus | undefined;
+    const courseFilter = (req.query.course as string | undefined)?.trim();
+
+    const where: Record<string, unknown> = {
+      ...(status ? { registrationStatus: status } : {}),
+      ...(courseFilter
+        ? {
+            OR: [
+              { courseId: courseFilter },
+              { domainSelected: { contains: courseFilter, mode: "insensitive" } },
+              { courseName: { contains: courseFilter, mode: "insensitive" } },
+            ],
+          }
+        : {}),
+      ...(search
+        ? {
+            OR: [
+              { fullName: { contains: search, mode: "insensitive" } },
+              { email: { contains: search, mode: "insensitive" } },
+              { mobileNumber: { contains: search, mode: "insensitive" } },
+              { studentCode: { contains: search, mode: "insensitive" } },
+            ],
+          }
+        : {}),
+    };
+
+    const items = await prisma.studentRegistration.findMany({
+      where: where as any,
+      orderBy: { createdAt: "desc" },
+      take: 10000,
+      include: {
+        course: { select: { title: true } },
+        user: {
+          select: {
+            status: true,
+            mustChangePassword: true,
+            lastLoginAt: true,
+            passwordChangedAt: true,
+          },
+        },
+      },
+    });
+
+    const esc = (v: unknown) => {
+      const s = v === null || v === undefined ? "" : String(v);
+      return /[",\n]/.test(s) ? `"${s.replace(/"/g, '""')}"` : s;
+    };
+    const header = [
+      "Student Code",
+      "Full Name",
+      "Email",
+      "Mobile",
+      "Course",
+      "Domain",
+      "Registration Date",
+      "Registration Status",
+      "LMS Account Status",
+      "Enrollment Status",
+      "Email Delivery",
+      "Account Status",
+      "Password Change Pending",
+      "Password Changed At",
+      "Last Login",
+      "Student ID (Google Sheet)",
+      "Invoice Number",
+      "Raw Sheet Row",
+    ];
+    const lines = items.map((r) =>
+      [
+        r.studentCode,
+        r.fullName,
+        r.email,
+        r.mobileNumber,
+        r.course?.title || r.courseName,
+        r.domainSelected,
+        r.createdAt.toISOString(),
+        r.registrationStatus,
+        r.lmsAccountStatus,
+        r.enrollmentStatus,
+        r.emailDeliveryStatus,
+        r.user?.status || "",
+        r.user?.mustChangePassword ? "YES" : "",
+        r.user?.passwordChangedAt?.toISOString() || "",
+        r.user?.lastLoginAt?.toISOString() || "",
+        r.googleResponseId || "",
+        r.invoiceNumber,
+        r.sheetRowNumber ?? "",
+      ]
+        .map(esc)
+        .join(","),
+    );
+
+    const csv = [header.map(esc).join(","), ...lines].join("\n");
+    res.setHeader("Content-Type", "text/csv; charset=utf-8");
+    res.setHeader(
+      "Content-Disposition",
+      `attachment; filename="registrations-${new Date().toISOString().slice(0, 10)}.csv"`,
+    );
+    return res.send("﻿" + csv);
+  } catch (err) {
+    next(err);
+  }
+});
+
 adminRouter.get("/:id", async (req, res, next) => {
   try {
     const reg = await prisma.studentRegistration.findUnique({
@@ -439,6 +556,9 @@ adminRouter.get("/:id", async (req, res, next) => {
             fullName: true,
             studentCode: true,
             status: true,
+            mustChangePassword: true,
+            passwordChangedAt: true,
+            lastLoginAt: true,
             emailVerifiedAt: true,
             phoneVerifiedAt: true,
             studentProfile: true,
@@ -478,6 +598,115 @@ adminRouter.post("/:id/reject", validateBody(rejectRegistrationSchema), async (r
     if (err instanceof Error && err.message === "Registration not found") {
       return next(new NotFoundError(err.message));
     }
+    next(err);
+  }
+});
+
+adminRouter.post("/:id/deactivate-account", async (req, res, next) => {
+  try {
+    const reg = await prisma.studentRegistration.findUnique({
+      where: { id: String(req.params.id) },
+    });
+    if (!reg) throw new NotFoundError("Registration not found");
+    if (!reg.userId) throw new BadRequestError("No LMS account is linked to this registration");
+
+    const user = await prisma.user.update({
+      where: { id: reg.userId },
+      data: { status: AccountStatus.SUSPENDED },
+      select: { id: true, email: true, status: true },
+    });
+
+    await recordAuditLog({
+      actorId: req.user!.id,
+      action: "REGISTRATION_ACCOUNT_DEACTIVATED",
+      targetType: "StudentRegistration",
+      targetId: reg.id,
+      metadata: { userId: reg.userId, email: reg.email },
+      ipAddress: req.ip,
+    });
+
+    return sendSuccess(res, { user }, "Student account deactivated");
+  } catch (err) {
+    next(err);
+  }
+});
+
+adminRouter.post("/:id/reactivate-account", async (req, res, next) => {
+  try {
+    const reg = await prisma.studentRegistration.findUnique({
+      where: { id: String(req.params.id) },
+    });
+    if (!reg) throw new NotFoundError("Registration not found");
+    if (!reg.userId) throw new BadRequestError("No LMS account is linked to this registration");
+
+    const user = await prisma.user.update({
+      where: { id: reg.userId },
+      data: { status: AccountStatus.ACTIVE },
+      select: { id: true, email: true, status: true },
+    });
+
+    await recordAuditLog({
+      actorId: req.user!.id,
+      action: "REGISTRATION_ACCOUNT_REACTIVATED",
+      targetType: "StudentRegistration",
+      targetId: reg.id,
+      metadata: { userId: reg.userId, email: reg.email },
+      ipAddress: req.ip,
+    });
+
+    return sendSuccess(res, { user }, "Student account reactivated");
+  } catch (err) {
+    next(err);
+  }
+});
+
+adminRouter.patch("/:id/course", async (req, res, next) => {
+  try {
+    const courseId = String(req.body?.courseId || "").trim();
+    if (!courseId) throw new BadRequestError("courseId is required");
+
+    const reg = await prisma.studentRegistration.findUnique({
+      where: { id: String(req.params.id) },
+    });
+    if (!reg) throw new NotFoundError("Registration not found");
+
+    const course = await prisma.course.findUnique({ where: { id: courseId } });
+    if (!course) throw new NotFoundError("Course not found");
+
+    const updated = await prisma.$transaction(async (tx) => {
+      const next = await tx.studentRegistration.update({
+        where: { id: reg.id },
+        data: {
+          courseId: course.id,
+          courseName: course.title,
+          ...(course.durationMinutes
+            ? {
+                courseDuration: `${Math.max(1, Math.ceil(course.durationMinutes / (60 * 24 * 30)))} Months`,
+              }
+            : {}),
+        },
+      });
+
+      if (reg.userId) {
+        await tx.enrollment.updateMany({
+          where: { studentId: reg.userId, status: EnrollmentStatus.ACTIVE },
+          data: { courseId: course.id },
+        });
+      }
+      return next;
+    });
+
+    await recordAuditLog({
+      actorId: req.user!.id,
+      action: "REGISTRATION_COURSE_REASSIGNED",
+      targetType: "StudentRegistration",
+      targetId: reg.id,
+      metadata: { fromCourseId: reg.courseId, toCourseId: course.id, email: reg.email },
+      ipAddress: req.ip,
+    });
+
+    return sendSuccess(res, updated, "Course assignment updated");
+  } catch (err) {
     next(err);
   }
 });

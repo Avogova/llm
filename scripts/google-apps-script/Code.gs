@@ -80,7 +80,86 @@ function onFormSubmit(e) {
   };
 
   var response = UrlFetchApp.fetch(webhookUrl, options);
-  Logger.log("AVGOVA LMS webhook status: " + response.getResponseCode() + " -> " + response.getContentText());
+  var statusCode = response.getResponseCode();
+  var responseText = response.getContentText();
+  Logger.log("AVGOVA LMS webhook status: " + statusCode + " -> " + responseText);
+
+  writeBackSyncStatus(sheet, rowNumber, headers, statusCode, responseText);
+}
+
+/**
+ * Writes the LMS processing result back into the submission row so admins can
+ * see sync state at a glance. Disable by setting WRITE_BACK_TO_SHEET=false in
+ * Script Properties.
+ */
+function writeBackSyncStatus(sheet, rowNumber, headers, statusCode, responseText) {
+  try {
+    var props = PropertiesService.getScriptProperties();
+    if (props.getProperty("WRITE_BACK_TO_SHEET") === "false") return;
+
+    var ok = statusCode >= 200 && statusCode < 300;
+    var parsed = null;
+    try { parsed = JSON.parse(responseText); } catch (e) { /* non-JSON response */ }
+    var result = parsed && parsed.data ? parsed.data : {};
+
+    var cols = {
+      "LMS Sync Status": ok ? "SYNCED" : "FAILED: " + statusCode,
+      "Student ID": result.studentCode || "",
+      "Registration Status": result.registrationStatus || "",
+      "LMS Account Status": result.lmsAccountStatus || "",
+      "Enrollment Status": result.enrollmentStatus || "",
+      "Offer Letter": result.offerLetterNumber || "",
+      "Invoice": result.invoiceNumber || ""
+    };
+
+    Object.keys(cols).forEach(function (name) {
+      var value = cols[name];
+      if (value === "") return;
+      var col = headers.indexOf(name);
+      if (col === -1) {
+        col = headers.length;
+        headers.push(name);
+        sheet.getRange(1, col + 1).setValue(name);
+      }
+      sheet.getRange(rowNumber, col + 1).setValue(value);
+    });
+  } catch (err) {
+    Logger.log("writeBackSyncStatus error: " + err);
+  }
+}
+
+/** Run once to install the onFormSubmit trigger programmatically. */
+function installTrigger() {
+  var ss = SpreadsheetApp.getActiveSpreadsheet();
+  ScriptApp.newTrigger("onFormSubmit")
+    .forSpreadsheet(ss)
+    .onFormSubmit()
+    .create();
+  Logger.log("Form-submit trigger installed.");
+}
+
+/**
+ * Resubmits rows whose "LMS Sync Status" starts with FAILED.
+ * Safe to run repeatedly — the LMS deduplicates by responseId/idempotencyKey.
+ */
+function retryFailedRows() {
+  var sheet = SpreadsheetApp.getActiveSpreadsheet().getActiveSheet();
+  var lastRow = sheet.getLastRow();
+  if (lastRow < 2) return;
+
+  var headers = sheet.getRange(1, 1, 1, sheet.getLastColumn()).getValues()[0];
+  var statusCol = -1;
+  for (var h = 0; h < headers.length; h++) {
+    if (String(headers[h]).trim() === "LMS Sync Status") { statusCol = h; break; }
+  }
+  if (statusCol === -1) { Logger.log("No 'LMS Sync Status' column found."); return; }
+
+  for (var r = 2; r <= lastRow; r++) {
+    var status = String(sheet.getRange(r, statusCol + 1).getValue() || "");
+    if (status.indexOf("FAILED") !== 0) continue;
+    onFormSubmit({ range: sheet.getRange(r, 1) });
+    Utilities.sleep(1500);
+  }
 }
 
 /**
