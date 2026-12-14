@@ -15,7 +15,9 @@ import { formatDateTime } from "@/lib/utils";
 
 const SOCKET_URL =
   process.env.NEXT_PUBLIC_SOCKET_URL ||
-  (typeof window === "undefined" ? "http://localhost:4000" : window.location.origin);
+  (process.env.NODE_ENV === "development" || typeof window === "undefined"
+    ? "http://localhost:4000"
+    : window.location.origin);
 
 interface ChatConversation {
   id: string;
