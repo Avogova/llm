@@ -5,6 +5,8 @@ import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
 
+const BASE_PATH = process.env.NEXT_PUBLIC_BASE_PATH || "";
+
 export function DemoCertificatesSection() {
   return (
     <section className="mx-auto max-w-7xl px-4 py-14 sm:px-6 lg:px-8">
@@ -55,7 +57,7 @@ export function DemoCertificatesSection() {
             <div className="overflow-hidden rounded-2xl border border-border bg-slate-950 p-2 shadow-xl">
               {/* eslint-disable-next-line @next/next/no-img-element */}
               <img
-                src="/images/avigenx-demo-certificates.jpg"
+                src={`${BASE_PATH}/images/avigenx-demo-certificates.jpg`}
                 alt="AVGOVA SOLUTIONS PRIVATE LIMITED Demo Certificate of Training and Certificate of Internship"
                 className="h-auto w-full rounded-xl object-cover"
               />

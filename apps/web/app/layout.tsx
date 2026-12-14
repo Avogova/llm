@@ -7,8 +7,8 @@ export const metadata: Metadata = {
   description:
     "Official Learning Management System of AVGOVA SOLUTIONS PRIVATE LIMITED. Master engineering, cloud, AI, and design with approved mentors.",
   icons: {
-    icon: "/images/avgova-logo.png",
-    apple: "/images/avgova-logo.png",
+    icon: `${process.env.NEXT_PUBLIC_BASE_PATH || ""}/images/avgova-logo.png`,
+    apple: `${process.env.NEXT_PUBLIC_BASE_PATH || ""}/images/avgova-logo.png`,
   },
 };
 

@@ -43,6 +43,7 @@ jobs:
         env:
           STATIC_EXPORT: "1"
           SITE_BASE_PATH: /${{ github.event.repository.name }}
+          NEXT_PUBLIC_BASE_PATH: /${{ github.event.repository.name }}
           # Set these as GitHub repo Variables (Settings > Secrets and
           # variables > Actions > Variables) once the API is hosted.
           # Empty NEXT_PUBLIC_API_URL falls back to same-origin /api,
