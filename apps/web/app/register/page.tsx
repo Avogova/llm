@@ -62,8 +62,8 @@ function RegisterFormInner() {
           : "Welcome to AVGOVA LMS!",
       );
 
-      if (role === "MENTOR" && typeof window !== "undefined" && window.location.port === "3000") {
-        window.location.href = `${window.location.protocol}//${window.location.hostname}:3001/mentor/login`;
+      if (role === "MENTOR") {
+        router.push("/mentor/login");
         return;
       }
       router.push(getDashboardPathForRole(user.role));

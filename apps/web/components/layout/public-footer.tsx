@@ -90,18 +90,18 @@ export function PublicFooter() {
               </li>
               <li>
                 <Link href="/student/login" className="hover:text-white">
-                  Student Portal (Port 3000)
+                  Student Portal
                 </Link>
               </li>
               <li>
-                <a href="http://localhost:3001/mentor/login" className="hover:text-white">
-                  Mentor Portal (Port 3001)
-                </a>
+                <Link href="/mentor/login" className="hover:text-white">
+                  Mentor Portal
+                </Link>
               </li>
               <li>
-                <a href="http://localhost:3002/admin/login" className="hover:text-white">
-                  Admin Portal (Port 3002)
-                </a>
+                <Link href="/admin/login" className="hover:text-white">
+                  Admin Portal
+                </Link>
               </li>
             </ul>
           </div>

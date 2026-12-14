@@ -19,7 +19,6 @@ const PORTAL_META: Record<
     title: string;
     subtitle: string;
     badge: string;
-    port: string;
     demoEmail: string;
     icon: typeof GraduationCap;
   }
@@ -27,24 +26,21 @@ const PORTAL_META: Record<
   STUDENT: {
     title: "Student Portal Sign In",
     subtitle: "Sign in to access your enrolled courses, live classes, quizzes, and certificates.",
-    badge: "STUDENT LMS · PORT 3000",
-    port: "3000",
+    badge: "STUDENT LMS",
     demoEmail: "ananya.verma@student.avgovasolutions.com",
     icon: GraduationCap,
   },
   MENTOR: {
     title: "Mentor Faculty Sign In",
     subtitle: "Sign in to build courses, host live classes, grade assignments, and chat with students.",
-    badge: "MENTOR PORTAL · PORT 3001",
-    port: "3001",
+    badge: "MENTOR PORTAL",
     demoEmail: "priya.nair@avgovasolutions.com",
     icon: Users,
   },
   ADMIN: {
     title: "Administrator Sign In",
     subtitle: "Sign in to manage mentors, approve courses, monitor payments, and govern AVGOVA LMS.",
-    badge: "ADMIN PORTAL · PORT 3002",
-    port: "3002",
+    badge: "ADMIN PORTAL",
     demoEmail: "admin@avgovasolutions.com",
     icon: ShieldCheck,
   },
@@ -63,11 +59,6 @@ export function PortalLoginCard({ expectedRole }: { expectedRole: UserRole }) {
   const [password, setPassword] = useState("");
   const [submitting, setSubmitting] = useState(false);
 
-  function getPortalUrl(targetPort: string, path: string) {
-    if (typeof window === "undefined") return `http://localhost:${targetPort}${path}`;
-    return `${window.location.protocol}//${window.location.hostname}:${targetPort}${path}`;
-  }
-
   async function handleSubmit(e: React.FormEvent) {
     e.preventDefault();
     setSubmitting(true);
@@ -77,7 +68,7 @@ export function PortalLoginCard({ expectedRole }: { expectedRole: UserRole }) {
         clearSession();
         const correctMeta = PORTAL_META[user.role];
         toast.error(
-          `This is a ${user.role} account. Please sign in on the ${correctMeta.title} (port ${correctMeta.port}).`,
+          `This is a ${user.role} account. Please sign in on the ${correctMeta.title}.`,
         );
         return;
       }
@@ -96,7 +87,7 @@ export function PortalLoginCard({ expectedRole }: { expectedRole: UserRole }) {
       <Card className="w-full max-w-md border-white/10 shadow-2xl">
         <CardHeader className="space-y-3 text-center">
           <div className="mx-auto">
-            <BrandLogo href={getPortalUrl("3000", "/")} />
+            <BrandLogo href="/" />
           </div>
           <div className="flex justify-center">
             <Badge variant="cyan" className="gap-1.5">
@@ -159,29 +150,29 @@ export function PortalLoginCard({ expectedRole }: { expectedRole: UserRole }) {
           ) : null}
 
           <div className="mt-5 flex flex-wrap items-center justify-center gap-3 border-t border-border pt-4 text-xs text-muted-foreground">
-            <a href={getPortalUrl("3000", "/")} className="hover:text-foreground hover:underline">
-              Home (:3000)
+            <a href="/" className="hover:text-foreground hover:underline">
+              Home
             </a>
             <span>&middot;</span>
             <a
-              href={getPortalUrl("3000", "/student/login")}
+              href="/student/login"
               className="hover:text-foreground hover:underline"
             >
-              Student (:3000)
+              Student
             </a>
             <span>&middot;</span>
             <a
-              href={getPortalUrl("3001", "/mentor/login")}
+              href="/mentor/login"
               className="hover:text-foreground hover:underline"
             >
-              Mentor (:3001)
+              Mentor
             </a>
             <span>&middot;</span>
             <a
-              href={getPortalUrl("3002", "/admin/login")}
+              href="/admin/login"
               className="hover:text-foreground hover:underline"
             >
-              Admin (:3002)
+              Admin
             </a>
           </div>
         </CardContent>

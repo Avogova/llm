@@ -152,7 +152,7 @@ export default function AdminMentorsPage() {
 
   function copyCredentials() {
     if (!createdCreds) return;
-    const text = `AVGOVA LMS Mentor Credentials\nPortal: http://localhost:3001/mentor/login\nName: ${createdCreds.fullName}\nEmail: ${createdCreds.email}\nPassword: ${createdCreds.password}`;
+    const text = `AVGOVA LMS Mentor Credentials\nPortal: /mentor/login\nName: ${createdCreds.fullName}\nEmail: ${createdCreds.email}\nPassword: ${createdCreds.password}`;
     navigator.clipboard.writeText(text);
     toast.success("Mentor credentials copied to clipboard");
   }
@@ -198,7 +198,7 @@ export default function AdminMentorsPage() {
                 Mentor Credentials Ready — {createdCreds.fullName}
               </p>
               <p>
-                <strong>Portal:</strong> http://localhost:3001/mentor/login
+                <strong>Portal:</strong> /mentor/login
               </p>
               <p>
                 <strong>Email:</strong> {createdCreds.email} &middot; <strong>Password:</strong>{" "}

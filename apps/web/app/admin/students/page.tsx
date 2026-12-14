@@ -202,7 +202,7 @@ export default function AdminStudentsPage() {
 
   function copyCredentials() {
     if (!createdCreds) return;
-    const text = `AVGOVA LMS Student Credentials\nPortal: http://localhost:3000/student/login\nName: ${createdCreds.fullName}\nEmail: ${createdCreds.email}\nPassword: ${createdCreds.password}`;
+    const text = `AVGOVA LMS Student Credentials\nPortal: /student/login\nName: ${createdCreds.fullName}\nEmail: ${createdCreds.email}\nPassword: ${createdCreds.password}`;
     navigator.clipboard.writeText(text);
     toast.success("Credentials copied to clipboard");
   }
@@ -230,7 +230,7 @@ export default function AdminStudentsPage() {
                 Student Credentials Ready — {createdCreds.fullName}
               </p>
               <p>
-                <strong>Portal:</strong> http://localhost:3000/student/login
+                <strong>Portal:</strong> /student/login
                 {createdCreds.assignedCoursesCount > 0
                   ? ` · ${createdCreds.assignedCoursesCount} course(s) assigned`
                   : ""}

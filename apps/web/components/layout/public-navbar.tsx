@@ -62,18 +62,18 @@ export function PublicNavbar() {
             </>
           ) : (
             <>
-              <a
-                href="http://localhost:3001/mentor/login"
+              <Link
+                href="/mentor/login"
                 className="text-xs font-medium text-muted-foreground hover:text-foreground"
               >
                 Mentor Portal
-              </a>
-              <a
-                href="http://localhost:3002/admin/login"
+              </Link>
+              <Link
+                href="/admin/login"
                 className="text-xs font-medium text-muted-foreground hover:text-foreground"
               >
                 Admin Portal
-              </a>
+              </Link>
               <Link href="/student/login">
                 <Button variant="ghost" size="sm">
                   Student Sign in
