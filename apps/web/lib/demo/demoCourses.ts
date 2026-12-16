@@ -449,21 +449,49 @@ export const DEMO_COURSES: DemoCourse[] = [
       },
     ],
   },
-  makeCourse(
-    "cyber-security",
-    "Cyber Security",
-    "Threat modelling, network defence, secure coding practices and incident response.",
-    "Security",
-    "Farhan Sheikh",
-    "Security Consultant",
-    "Intermediate",
-    270,
-    [
-      M("Security Foundations", "CIA triad, threat actors and risk assessment."),
-      M("Network & Web Security", "Firewalls, TLS, OWASP Top 10 and hardening."),
-      M("Incident Response", "Logging, forensics basics and playbooks."),
+  {
+    id: "cyber-security",
+    slug: "cyber-security",
+    title: "Cyber Security",
+    description: "Threat modelling, network defence, secure coding practices and incident response — including Harvard CS50 Cybersecurity lectures.",
+    category: "Security",
+    instructor: "Farhan Sheikh",
+    instructorRole: "Security Consultant",
+    skillLevel: "Intermediate",
+    durationMinutes: 270,
+    modules: [
+      {
+        id: "sec-m1",
+        title: "Security Foundations",
+        summary: "CIA triad, threat actors and risk assessment.",
+        lessons: [
+          lesson("sec-m1-l1", "Cybersecurity – Introduction", "What cybersecurity is, why it matters and how to get started.", "Security Foundations", 30, "https://youtu.be/kmJlnUfMd7I"),
+          lesson("sec-m1-l2", "CS50 Cybersecurity – Course Introduction", "Harvard CS50 Cybersecurity overview — topics, tools and course structure.", "Security Foundations", 20, "https://youtu.be/X3DVaMnl5n8"),
+          lesson("sec-m1-l3", "CS50 Cybersecurity – Lecture 0: Securing Accounts", "Passwords, multi-factor authentication and protecting your digital identity.", "Security Foundations", 60, "https://youtu.be/kUovJpWqEMk"),
+          lesson("sec-m1-l4", "Cybersecurity – Security Fundamentals", "Core security concepts — CIA triad, threats and defence basics.", "Security Foundations", 45, "https://youtu.be/9phdZjF8qOk"),
+        ],
+      },
+      {
+        id: "sec-m2",
+        title: "Network & Web Security",
+        summary: "Firewalls, TLS, secure software and privacy tools.",
+        lessons: [
+          lesson("sec-m2-l1", "CS50 Cybersecurity – Lecture 3: Securing Software", "Writing secure code — common vulnerabilities and how to prevent them.", "Network & Web Security", 60, "https://youtu.be/5rsKrTh3fAo"),
+          lesson("sec-m2-l2", "VPNs – Virtual Private Networks Explained", "How VPNs work, when to use them and choosing a trustworthy provider.", "Network & Web Security", 30, "https://youtu.be/6IeqJtudKnk"),
+        ],
+      },
+      {
+        id: "sec-m3",
+        title: "Incident Response",
+        summary: "Logging, forensics basics and playbooks.",
+        lessons: [
+          lesson("sec-m3-l1", "Incident Response Overview", "What to do when a security incident occurs — detection, containment and recovery.", "Incident Response", 60),
+          lesson("sec-m3-l2", "Security Logging & Monitoring", "Logs, alerts and spotting suspicious activity early.", "Incident Response", 60),
+          lesson("sec-m3-l3", "Forensics Basics & Playbooks", "Collecting evidence and building an incident response plan.", "Incident Response", 60),
+        ],
+      },
     ],
-  ),
+  },
   makeCourse(
     "ui-ux-design",
     "UI/UX Design",
