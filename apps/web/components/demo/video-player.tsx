@@ -3,11 +3,12 @@
 import React from "react";
 import { Clapperboard } from "lucide-react";
 import { Card, CardContent } from "@/components/ui/card";
-import { getYouTubeEmbedUrl } from "@/lib/video";
+import { getYouTubeEmbedUrl, getYouTubePlaylistEmbedUrl } from "@/lib/video";
 
 /**
  * Demo video player.
  * - YouTube URLs (watch, youtu.be, shorts, live, embed) -> embedded player.
+ * - YouTube playlist URLs (playlist?list=, watch?list=) -> playlist player.
  * - Any other http(s) URL -> native <video> element.
  * - Empty URL -> professional "Video Coming Soon" placeholder.
  * To add a video later, just paste the URL into the lesson's `videoUrl` in
@@ -40,7 +41,8 @@ export function DemoVideoPlayer({
     );
   }
 
-  const youtubeEmbed = getYouTubeEmbedUrl(trimmed);
+  const playlistEmbed = getYouTubePlaylistEmbedUrl(trimmed);
+  const youtubeEmbed = playlistEmbed || getYouTubeEmbedUrl(trimmed);
   if (youtubeEmbed) {
     return (
       <Card className="overflow-hidden">

@@ -96,22 +96,90 @@ function makeCourse(
 
 const M = (title: string, summary: string): ModuleSeed => ({ title, summary });
 
+function lesson(
+  id: string,
+  title: string,
+  description: string,
+  moduleTitle: string,
+  durationMinutes: number,
+  videoUrl = "",
+): DemoLesson {
+  return {
+    id,
+    title,
+    description,
+    moduleTitle,
+    videoUrl,
+    durationMinutes,
+    status: videoUrl ? "AVAILABLE" : "COMING_SOON",
+  };
+}
+
 export const DEMO_COURSES: DemoCourse[] = [
-  makeCourse(
-    "full-stack-development",
-    "Full Stack Development",
-    "Build production-grade web applications end to end — front-end frameworks, back-end APIs, databases and deployment.",
-    "Web Development",
-    "Arjun Mehta",
-    "Senior Full Stack Engineer",
-    "Intermediate",
-    240,
-    [
-      M("Front-End Foundations", "HTML, CSS and modern JavaScript essentials for responsive interfaces."),
-      M("React & State Management", "Component architecture, hooks, routing and state in React."),
-      M("Back-End & Databases", "Node.js APIs, authentication, SQL/NoSQL modelling and deployment."),
+  {
+    id: "full-stack-development",
+    slug: "full-stack-development",
+    title: "Full Stack Development",
+    description:
+      "Build production-grade web applications end to end — HTML/CSS, JavaScript, TypeScript, React, Next.js, Node.js, databases and deployment.",
+    category: "Web Development",
+    instructor: "HuXn WebDev",
+    instructorRole: "Full Stack Developer & Educator",
+    skillLevel: "Intermediate",
+    durationMinutes: 10760,
+    modules: [
+      {
+        id: "fsd-m1",
+        title: "Web Foundations",
+        summary: "HTML, CSS, JavaScript, TypeScript and computer science basics.",
+        lessons: [
+          lesson("fsd-m1-l1", "HTML & CSS Masterclass", "Master HTML & CSS by building 15 professional projects — layouts, flexbox, grid, animations and responsive design.", "Web Foundations", 840),
+          lesson("fsd-m1-l2", "Master Tailwind CSS", "Master Tailwind CSS and build 3 real-world projects with utility-first styling.", "Web Foundations", 180),
+          lesson("fsd-m1-l3", "JavaScript & DOM", "From zero to full-stack JavaScript — variables, functions, DOM manipulation, ES6+ and projects.", "Web Foundations", 600),
+          lesson("fsd-m1-l4", "Data Structures & Algorithms", "Core DSA concepts in JavaScript — arrays, linked lists, trees, graphs and problem solving.", "Web Foundations", 900),
+          lesson("fsd-m1-l5", "TypeScript Complete Course", "A deep dive from beginner to advanced — types, generics, interfaces and real projects.", "Web Foundations", 240),
+        ],
+      },
+      {
+        id: "fsd-m2",
+        title: "Back-End & Databases",
+        summary: "Databases, Node.js, Express, MongoDB and real-time sockets.",
+        lessons: [
+          lesson("fsd-m2-l1", "MySQL Mastery", "From beginner to mastery — schema design, queries, joins, indexes and administration.", "Back-End & Databases", 240),
+          lesson("fsd-m2-l2", "Complete Node.js Bootcamp", "Unlock server-side JavaScript — modules, file system, npm, async programming and Express-ready skills.", "Back-End & Databases", 10740),
+          lesson("fsd-m2-l3", "Express.js Mastery", "Build fast, scalable REST APIs with Express.js — routing, middleware, auth and error handling.", "Back-End & Databases", 300),
+          lesson("fsd-m2-l4", "MongoDB & Mongoose", "NoSQL database mastery — collections, aggregation, Mongoose ODM and scalable app design.", "Back-End & Databases", 420),
+          lesson("fsd-m2-l5", "Socket.IO Mastery", "Real-time web development — websockets, rooms, namespaces and live apps.", "Back-End & Databases", 300),
+          lesson("fsd-m2-l6", "MERN Stack Mastery", "Build a scalable full-stack app — MongoDB, Express, React, Node in one project.", "Back-End & Databases", 600),
+        ],
+      },
+      {
+        id: "fsd-m3",
+        title: "Frontend Frameworks",
+        summary: "React, Next.js, GraphQL, Vue and Svelte.",
+        lessons: [
+          lesson("fsd-m3-l1", "React 19 Monster Class", "50+ hours of React — hooks, TypeScript, state management, testing, design systems and projects.", "Frontend Frameworks", 7136),
+          lesson("fsd-m3-l2", "Next.js — Part 1", "The biggest Next.js course on the internet — App Router, SSR, data fetching and deployment.", "Frontend Frameworks", 780),
+          lesson("fsd-m3-l3", "Next.js 15 — Part 2", "Advanced Next.js 15 — server components, actions, caching and production patterns.", "Frontend Frameworks", 900),
+          lesson("fsd-m3-l4", "Next.js Animations Masterclass", "The real power of Motion.dev — scroll animations, transitions and micro-interactions.", "Frontend Frameworks", 240),
+          lesson("fsd-m3-l5", "GraphQL Super Simplified", "GraphQL from scratch — queries, mutations, Apollo and when to use it.", "Frontend Frameworks", 180),
+          lesson("fsd-m3-l6", "Vue.js Complete Course", "Vue 3 essentials and 10 projects — composition API, Pinia and ecosystem.", "Frontend Frameworks", 480),
+          lesson("fsd-m3-l7", "Svelte 5 Complete Course", "Modern Svelte 5 — runes, stores and building fast reactive UIs.", "Frontend Frameworks", 360),
+        ],
+      },
+      {
+        id: "fsd-m4",
+        title: "Mobile & Tooling",
+        summary: "React Native, editor mastery and extra projects.",
+        lessons: [
+          lesson("fsd-m4-l1", "React Native 2024", "Pixel Native — build mobile apps with Expo, Expo Router, TypeScript and Zustand.", "Mobile & Tooling", 480),
+          lesson("fsd-m4-l2", "VS Code Mastery", "Beginner to advanced tips and hacks for professional web development.", "Mobile & Tooling", 180),
+          lesson("fsd-m4-l3", "YouTube Data API Projects", "Master the YouTube API by building 10 real-world projects.", "Mobile & Tooling", 420),
+          lesson("fsd-m4-l4", "Mega Playlist — All Lessons", "The complete web development mega playlist — every course in one continuous player.", "Mobile & Tooling", 10760),
+        ],
+      },
     ],
-  ),
+  },
   makeCourse(
     "python-development",
     "Python Development",

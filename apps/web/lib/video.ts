@@ -23,3 +23,20 @@ export function getYouTubeEmbedUrl(url: string | null | undefined): string | nul
     return null;
   }
 }
+
+// Converts YouTube playlist URLs into an embeddable playlist player URL.
+// Supports youtube.com/playlist?list=ID and watch?...&list=ID.
+export function getYouTubePlaylistEmbedUrl(url: string | null | undefined): string | null {
+  if (!url) return null;
+  try {
+    const u = new URL(url.trim());
+    const host = u.hostname.replace(/^www\.|^m\./, "");
+    if (host !== "youtube.com" && host !== "youtu.be" && host !== "youtube-nocookie.com") {
+      return null;
+    }
+    const listId = u.searchParams.get("list");
+    return listId ? `https://www.youtube.com/embed/videoseries?list=${listId}` : null;
+  } catch {
+    return null;
+  }
+}
