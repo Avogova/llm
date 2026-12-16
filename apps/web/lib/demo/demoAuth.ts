@@ -22,10 +22,10 @@ export interface DemoLoginResult {
 export function loginDemo(username: string, password: string): DemoLoginResult {
   const cred = findDemoCredential(username);
   if (!cred) {
-    return { ok: false, error: "Unknown demo username. Check the demo credentials list below." };
+    return { ok: false, error: "Invalid username or password." };
   }
   if (cred.password !== password) {
-    return { ok: false, error: "Incorrect password for this demo account." };
+    return { ok: false, error: "Invalid username or password." };
   }
   const course = getDemoCourse(cred.courseId);
   const session: DemoSession = {

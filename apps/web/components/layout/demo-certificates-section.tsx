@@ -63,7 +63,7 @@ export function DemoCertificatesSection() {
               />
             </div>
             <p className="mt-2.5 text-center text-xs text-muted-foreground">
-              Demo preview of official AVGOVA SOLUTIONS PRIVATE LIMITED Training &amp; Internship Certificates
+              Official AVGOVA SOLUTIONS PRIVATE LIMITED Training &amp; Internship Certificates
             </p>
           </div>
         </CardContent>

@@ -2,14 +2,13 @@
 
 import React, { useState } from "react";
 import { useRouter } from "next/navigation";
-import { Check, Copy, Eye, EyeOff, GraduationCap, KeyRound, LogIn } from "lucide-react";
+import { Eye, EyeOff, GraduationCap, LogIn } from "lucide-react";
 import { toast } from "sonner";
 import { BrandLogo } from "@/components/layout/brand-logo";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
-import { DEMO_CREDENTIALS } from "@/lib/demo/demoCredentials";
 import { loginDemo } from "@/lib/demo/demoAuth";
 
 export function DemoLoginCard() {
@@ -19,24 +18,6 @@ export function DemoLoginCard() {
   const [showPassword, setShowPassword] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [submitting, setSubmitting] = useState(false);
-  const [copiedKey, setCopiedKey] = useState<string | null>(null);
-
-  function copyCredentials(courseName: string, user: string, pass: string) {
-    navigator.clipboard
-      .writeText(`Username: ${user}\nPassword: ${pass}`)
-      .then(() => {
-        setCopiedKey(courseName);
-        toast.success(`Copied credentials for ${courseName}`);
-        setTimeout(() => setCopiedKey((k) => (k === courseName ? null : k)), 2000);
-      })
-      .catch(() => toast.error("Copy failed"));
-  }
-
-  function fillCredentials(user: string, pass: string) {
-    setUsername(user);
-    setPassword(pass);
-    setError(null);
-  }
 
   async function handleSubmit(e: React.FormEvent) {
     e.preventDefault();
@@ -67,12 +48,12 @@ export function DemoLoginCard() {
           <div className="flex justify-center">
             <Badge variant="cyan" className="gap-1.5">
               <GraduationCap className="h-3.5 w-3.5" />
-              DEMO LMS
+              LMS
             </Badge>
           </div>
-          <CardTitle className="text-2xl">Student Demo Sign In</CardTitle>
+          <CardTitle className="text-2xl">Student Sign In</CardTitle>
           <CardDescription>
-            Sign in with a course demo account to access your course dashboard.
+            Sign in with your student account to access your course dashboard.
           </CardDescription>
         </CardHeader>
 
@@ -86,7 +67,7 @@ export function DemoLoginCard() {
                 autoComplete="username"
                 value={username}
                 onChange={(e) => setUsername(e.target.value)}
-                placeholder="e.g. student.fsd"
+                placeholder="Enter your username"
               />
             </div>
 
@@ -99,7 +80,7 @@ export function DemoLoginCard() {
                   autoComplete="current-password"
                   value={password}
                   onChange={(e) => setPassword(e.target.value)}
-                  placeholder="Enter demo password"
+                  placeholder="Enter your password"
                   className="pr-10"
                 />
                 <button
@@ -121,47 +102,9 @@ export function DemoLoginCard() {
 
             <Button type="submit" className="w-full" size="lg" disabled={submitting}>
               <LogIn className="h-4 w-4" />
-              {submitting ? "Signing in..." : "Sign In to Demo Course"}
+              {submitting ? "Signing in..." : "Sign In"}
             </Button>
           </form>
-
-          <div className="mt-5 rounded-xl border border-amber-200 bg-amber-50 p-3 text-xs text-amber-900 dark:border-amber-900 dark:bg-amber-950/30 dark:text-amber-200">
-            <p className="mb-1 flex items-center gap-1.5 font-semibold">
-              <KeyRound className="h-3.5 w-3.5" /> Demo Credentials — public demo accounts, not real users
-            </p>
-            <div className="max-h-56 space-y-1 overflow-y-auto">
-              {DEMO_CREDENTIALS.map((c) => (
-                <div
-                  key={c.courseId}
-                  className="flex items-center justify-between gap-2 rounded-md bg-white/60 px-2 py-1 dark:bg-black/20"
-                >
-                  <button
-                    type="button"
-                    onClick={() => fillCredentials(c.username, c.password)}
-                    className="min-w-0 flex-1 text-left hover:underline"
-                    title="Click to fill"
-                  >
-                    <span className="font-semibold">{c.courseName}</span>
-                    <span className="ml-2 font-mono text-[11px] text-muted-foreground">
-                      {c.username} / {c.password}
-                    </span>
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() => copyCredentials(c.courseName, c.username, c.password)}
-                    className="shrink-0 rounded p-1 text-muted-foreground hover:text-foreground"
-                    aria-label={`Copy credentials for ${c.courseName}`}
-                  >
-                    {copiedKey === c.courseName ? (
-                      <Check className="h-3.5 w-3.5 text-green-600" />
-                    ) : (
-                      <Copy className="h-3.5 w-3.5" />
-                    )}
-                  </button>
-                </div>
-              ))}
-            </div>
-          </div>
         </CardContent>
       </Card>
     </div>

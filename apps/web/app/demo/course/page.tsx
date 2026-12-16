@@ -66,7 +66,7 @@ function CourseDashboardInner() {
   if (!course || !session || session.courseId !== course.id) {
     return (
       <div className="flex min-h-screen items-center justify-center bg-background text-sm text-muted-foreground">
-        Verifying demo access...
+        Verifying access...
       </div>
     );
   }
@@ -88,7 +88,7 @@ function CourseDashboardInner() {
 
   function handleLogout() {
     logoutDemo();
-    toast.success("Signed out of demo session");
+    toast.success("Signed out");
     router.push("/login");
   }
 
@@ -244,7 +244,7 @@ function CourseDashboardInner() {
                         )}
                       </Button>
                       <Link href="/courses" className="text-xs text-brand-blue hover:underline">
-                        Browse all demo courses
+                        Browse all courses
                       </Link>
                     </div>
                   </CardContent>
