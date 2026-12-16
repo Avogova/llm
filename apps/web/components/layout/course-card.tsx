@@ -19,11 +19,14 @@ export interface PublicCourseSummary {
   category?: { id: string; name: string; slug: string } | null;
   mentor?: { id: string; fullName: string; avatarUrl?: string | null } | null;
   _count?: { enrollments: number; modules: number };
+  /** Optional override for the card link (used by the frontend-only demo). */
+  href?: string;
 }
 
 export function CourseCard({ course }: { course: PublicCourseSummary }) {
+  const href = course.href || `/course?id=${course.slug || course.id}`;
   return (
-    <Link href={`/course?id=${course.slug || course.id}`} className="group block h-full">
+    <Link href={href} className="group block h-full">
       <Card className="flex h-full flex-col overflow-hidden transition-all duration-200 hover:-translate-y-1 hover:shadow-lg">
         <div className="relative h-44 w-full overflow-hidden bg-gradient-to-br from-brand-navy via-blue-900 to-cyan-700">
           {course.thumbnailUrl ? (

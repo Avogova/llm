@@ -7,7 +7,7 @@ import { Button } from "@/components/ui/button";
 import { Input, Select } from "@/components/ui/input";
 import { EmptyState, Skeleton } from "@/components/ui/states";
 import { CourseCard, type PublicCourseSummary } from "@/components/layout/course-card";
-import { apiFetch } from "@/lib/api";
+import { DEMO_COURSES, type DemoCourse } from "@/lib/demo/demoCourses";
 
 interface Category {
   id: string;
@@ -15,12 +15,45 @@ interface Category {
   slug: string;
 }
 
+const PAGE_SIZE = 9;
+
+function toPublicCourse(course: DemoCourse): PublicCourseSummary {
+  return {
+    id: course.id,
+    slug: course.slug,
+    title: course.title,
+    subtitle: course.description,
+    courseType: "FREE",
+    price: 0,
+    currency: "INR",
+    skillLevel: course.skillLevel.toUpperCase(),
+    durationMinutes: course.durationMinutes,
+    category: { id: course.category, name: course.category, slug: course.category.toLowerCase().replace(/\s+/g, "-") },
+    mentor: { id: course.instructor, fullName: course.instructor },
+    _count: {
+      enrollments: 120 + course.id.length * 37,
+      modules: course.modules.length,
+    },
+    href: `/demo/course?course=${course.id}`,
+  };
+}
+
+const DEMO_CATALOG: PublicCourseSummary[] = DEMO_COURSES.map(toPublicCourse);
+
+const DEMO_CATEGORIES: Category[] = Array.from(
+  new Set(DEMO_COURSES.map((c) => c.category)),
+).map((name) => ({
+  id: name,
+  name,
+  slug: name.toLowerCase().replace(/\s+/g, "-"),
+}));
+
 function CoursesCatalogInner() {
   const searchParams = useSearchParams();
   const initialCat = searchParams.get("category") || "";
 
   const [courses, setCourses] = useState<PublicCourseSummary[]>([]);
-  const [categories, setCategories] = useState<Category[]>([]);
+  const [categories] = useState<Category[]>(DEMO_CATEGORIES);
   const [search, setSearch] = useState("");
   const [categorySlug, setCategorySlug] = useState(initialCat);
   const [courseType, setCourseType] = useState("");
@@ -30,29 +63,21 @@ function CoursesCatalogInner() {
   const [loading, setLoading] = useState(true);
 
   useEffect(() => {
-    apiFetch<Category[]>("/categories")
-      .then((res) => setCategories(res.data || []))
-      .catch(() => {});
-  }, []);
-
-  useEffect(() => {
-    setLoading(true);
-    const params = new URLSearchParams({
-      page: String(page),
-      limit: "9",
+    const q = search.trim().toLowerCase();
+    const filtered = DEMO_CATALOG.filter((c) => {
+      if (q && !`${c.title} ${c.subtitle || ""} ${c.category?.name || ""}`.toLowerCase().includes(q)) {
+        return false;
+      }
+      if (categorySlug && c.category?.slug !== categorySlug) return false;
+      if (courseType === "FREE" && c.courseType !== "FREE") return false;
+      if (courseType === "PAID" && c.courseType !== "PAID") return false;
+      if (skillLevel && c.skillLevel !== skillLevel) return false;
+      return true;
     });
-    if (search.trim()) params.set("search", search.trim());
-    if (categorySlug) params.set("category", categorySlug);
-    if (courseType) params.set("courseType", courseType);
-    if (skillLevel) params.set("skillLevel", skillLevel);
-
-    apiFetch<PublicCourseSummary[]>(`/courses?${params.toString()}`)
-      .then((res) => {
-        setCourses(res.data || []);
-        setTotalPages(res.meta?.totalPages || 1);
-      })
-      .catch(() => setCourses([]))
-      .finally(() => setLoading(false));
+    const tp = Math.max(1, Math.ceil(filtered.length / PAGE_SIZE));
+    setTotalPages(tp);
+    setCourses(filtered.slice((page - 1) * PAGE_SIZE, page * PAGE_SIZE));
+    setLoading(false);
   }, [search, categorySlug, courseType, skillLevel, page]);
 
   return (

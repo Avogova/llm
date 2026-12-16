@@ -23,9 +23,43 @@ import { Badge } from "@/components/ui/badge";
 import { Skeleton } from "@/components/ui/states";
 import { CourseCard, type PublicCourseSummary } from "@/components/layout/course-card";
 import { DemoCertificatesSection } from "@/components/layout/demo-certificates-section";
+import { DEMO_COURSES, type DemoCourse } from "@/lib/demo/demoCourses";
 import { apiFetch } from "@/lib/api";
 import { useAuth } from "@/hooks/use-auth";
 import { toast } from "sonner";
+
+function toPublicCourse(course: DemoCourse): PublicCourseSummary {
+  return {
+    id: course.id,
+    slug: course.slug,
+    title: course.title,
+    subtitle: course.description,
+    courseType: "FREE",
+    price: 0,
+    currency: "INR",
+    skillLevel: course.skillLevel.toUpperCase(),
+    durationMinutes: course.durationMinutes,
+    category: {
+      id: course.category,
+      name: course.category,
+      slug: course.category.toLowerCase().replace(/\s+/g, "-"),
+    },
+    mentor: { id: course.instructor, fullName: course.instructor },
+    _count: { enrollments: 120 + course.id.length * 37, modules: course.modules.length },
+    href: `/demo/course?course=${course.id}`,
+  };
+}
+
+const DEMO_FEATURED_COURSES: PublicCourseSummary[] = DEMO_COURSES.slice(0, 6).map(toPublicCourse);
+
+const DEMO_CATEGORY_ITEMS: CategoryItem[] = Array.from(
+  new Set(DEMO_COURSES.map((c) => c.category)),
+).map((name) => ({
+  id: name,
+  name,
+  slug: name.toLowerCase().replace(/\s+/g, "-"),
+  _count: { courses: DEMO_COURSES.filter((c) => c.category === name).length },
+}));
 
 interface CategoryItem {
   id: string;
@@ -60,8 +94,8 @@ export default function HomePage() {
   const { user } = useAuth();
   const [courses, setCourses] = useState<PublicCourseSummary[]>([]);
   const [categories, setCategories] = useState<CategoryItem[]>([]);
-  const [mentors, setMentors] = useState<MentorItem[]>([]);
-  const [reviews, setReviews] = useState<PublicReview[]>([]);
+  const mentors: MentorItem[] = [];
+  const reviews: PublicReview[] = [];
   const [loading, setLoading] = useState(true);
   const [reviewRating, setReviewRating] = useState(5);
   const [reviewRole, setReviewRole] = useState("");
@@ -69,20 +103,9 @@ export default function HomePage() {
   const [submittingReview, setSubmittingReview] = useState(false);
 
   useEffect(() => {
-    Promise.all([
-      apiFetch<PublicCourseSummary[]>("/courses?limit=6"),
-      apiFetch<CategoryItem[]>("/categories"),
-      apiFetch<MentorItem[]>("/mentors?limit=4"),
-      apiFetch<PublicReview[]>("/reviews?featured=true&limit=6"),
-    ])
-      .then(([cRes, catRes, mRes, rRes]) => {
-        setCourses(cRes.data || []);
-        setCategories(catRes.data || []);
-        setMentors(mRes.data || []);
-        setReviews(rRes.data || []);
-      })
-      .catch(() => {})
-      .finally(() => setLoading(false));
+    setCourses(DEMO_FEATURED_COURSES);
+    setCategories(DEMO_CATEGORY_ITEMS);
+    setLoading(false);
   }, []);
 
   async function submitReview(e: React.FormEvent) {
