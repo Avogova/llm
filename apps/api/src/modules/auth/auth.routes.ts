@@ -315,7 +315,7 @@ router.post(
           },
         });
         const resetUrl = `${env.webUrl.replace(/\/$/, "")}/reset-password?token=${rawToken}`;
-        await sendEmailNotification({
+        const emailResult = await sendEmailNotification({
           to: user.email,
           recipientName: user.fullName,
           subject: "Reset your AVGOVA LMS password",
@@ -324,6 +324,11 @@ router.post(
           ctaLabel: "Reset Password",
           ctaUrl: resetUrl,
         });
+        if (!emailResult.sent) {
+          console.error(
+            `[forgot-password] email not sent for user ${user.id}: provider=${emailResult.provider} reason=${emailResult.reason ?? "unknown"}`,
+          );
+        }
       }
 
       return sendSuccess(
