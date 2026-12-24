@@ -12,13 +12,12 @@ services:
     name: avigenx-api
     runtime: node
     plan: free
-    buildCommand: |
-      npm install -g pnpm@10.17.1
-      pnpm install --frozen-lockfile
-      pnpm --filter @avigenx/shared build
-      pnpm --filter @avigenx/api build
-      pnpm prisma:generate
-      pnpm prisma:migrate:deploy
+    buildCommand: >-
+      npx pnpm@10.17.1 install --frozen-lockfile &&
+      npx pnpm@10.17.1 --filter @avigenx/shared build &&
+      npx pnpm@10.17.1 prisma:generate &&
+      npx pnpm@10.17.1 --filter @avigenx/api build &&
+      npx pnpm@10.17.1 prisma:migrate:deploy
     startCommand: node apps/api/dist/server.js
     healthCheckPath: /api/health
     envVars:

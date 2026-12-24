@@ -14,7 +14,7 @@
 ## Deployment
 
 - **GitHub Pages**: push to `main` → `.github/workflows/pages.yml` builds `apps/web` static export → deploys via `actions/deploy-pages`. Base path = repo name (e.g. `/llm` on Avogova, `/learning-mangment-system` on Sreddy08840).
-- **Render API** (`llm` service, https://llm-wojw.onrender.com): build = `npx pnpm@10.17.1 install --frozen-lockfile && npx pnpm@10.17.1 --filter @avigenx/shared build && npx pnpm@10.17.1 --filter @avigenx/api build && npx pnpm@10.17.1 prisma:generate && npx pnpm@10.17.1 prisma:migrate:deploy`; start = `node apps/api/dist/server.js`. Do NOT use `pnpm dev` (spawns 4 dev servers → OOM on 512Mi) and do NOT `npm i -g pnpm` (Render fs is read-only → use `npx pnpm@10.17.1`).
+- **Render API** (`llm` service, https://llm-wojw.onrender.com): build = `npx pnpm@10.17.1 install --frozen-lockfile && npx pnpm@10.17.1 --filter @avigenx/shared build && npx pnpm@10.17.1 prisma:generate && npx pnpm@10.17.1 --filter @avigenx/api build && npx pnpm@10.17.1 prisma:migrate:deploy` (generate MUST run before the api build — the API typechecks against the generated client); start = `node apps/api/dist/server.js`. Do NOT use `pnpm dev` (spawns 4 dev servers → OOM on 512Mi) and do NOT `npm i -g pnpm` (Render fs is read-only → use `npx pnpm@10.17.1`).
 - Render env vars needed: `DATABASE_URL`, `JWT_ACCESS_SECRET`, `JWT_REFRESH_SECRET`, `API_URL`, `WEB_URL`, `CORS_ORIGINS`, optionally `GOOGLE_FORM_WEBHOOK_SECRET`, email (`RESEND_API_KEY` or `SMTP_*`), storage (`STORAGE_PROVIDER=r2`), payments (`RAZORPAY_*`).
 
 ## Verification
