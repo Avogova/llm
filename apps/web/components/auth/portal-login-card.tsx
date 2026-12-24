@@ -177,9 +177,17 @@ export function PortalLoginCard({
 
             {/* Password */}
             <div>
-              <label className="mb-1.5 block text-xs font-semibold">
-                Password
-              </label>
+              <div className="mb-1.5 flex items-center justify-between">
+                <label className="block text-xs font-semibold">
+                  Password
+                </label>
+                <Link
+                  href="/forgot-password"
+                  className="text-xs font-medium text-brand-blue hover:underline"
+                >
+                  Forgot password?
+                </Link>
+              </div>
 
               <Input
                 type="password"

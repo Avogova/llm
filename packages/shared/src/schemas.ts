@@ -323,6 +323,15 @@ export const changePasswordSchema = z.object({
   newPassword: passwordRule,
 });
 
+export const forgotPasswordSchema = z.object({
+  email: z.string().trim().email("Enter a valid email").toLowerCase(),
+});
+
+export const resetPasswordSchema = z.object({
+  token: z.string().min(1, "Reset token is required"),
+  password: passwordRule,
+});
+
 export const createReviewSchema = z.object({
   reviewerName: z.string().trim().min(2, "Name must be at least 2 characters").max(100),
   reviewerRole: z.string().trim().min(2).max(100).default("Learner"),

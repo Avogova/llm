@@ -11,9 +11,11 @@ import {
 import {
   activateAccountSchema,
   changePasswordSchema,
+  forgotPasswordSchema,
   loginSchema,
   refreshSchema,
   registerSchema,
+  resetPasswordSchema,
   sendActivationOtpSchema,
   verifyActivationOtpSchema,
 } from "@avigenx/shared";
@@ -34,6 +36,7 @@ import {
   sendOtpForActivation,
   syncRegistrationSheetStatus,
 } from "../../services/registration-pipeline.service";
+import { sendEmailNotification } from "../../services/notification.service";
 import { isMobileNotificationConfigured } from "../../services/mobile-notification.service";
 import {
   generateRandomId,
@@ -286,6 +289,86 @@ router.post(
       });
 
       return sendSuccess(res, { changed: true }, "Password updated successfully");
+    } catch (err) {
+      next(err);
+    }
+  },
+);
+
+router.post(
+  "/forgot-password",
+  authRateLimiter,
+  validateBody(forgotPasswordSchema),
+  async (req, res, next) => {
+    try {
+      const { email } = req.body;
+      const user = await prisma.user.findUnique({ where: { email } });
+
+      // Always return success to prevent account enumeration.
+      if (user && user.status === AccountStatus.ACTIVE) {
+        const rawToken = crypto.randomBytes(32).toString("hex");
+        await prisma.passwordResetToken.create({
+          data: {
+            userId: user.id,
+            tokenHash: sha256Hex(rawToken),
+            expiresAt: new Date(Date.now() + 60 * 60 * 1000),
+          },
+        });
+        const resetUrl = `${env.webUrl.replace(/\/$/, "")}/reset-password?token=${rawToken}`;
+        await sendEmailNotification({
+          to: user.email,
+          recipientName: user.fullName,
+          subject: "Reset your AVGOVA LMS password",
+          heading: "Password Reset Requested",
+          body: `Hi ${user.fullName},<br/><br/>We received a request to reset the password for your AVGOVA LMS account (<strong>${user.email}</strong>).<br/><br/>Click the button below to choose a new password. This link is valid for <strong>1 hour</strong>.<br/><br/>If you did not request this, you can safely ignore this email — your password will remain unchanged.`,
+          ctaLabel: "Reset Password",
+          ctaUrl: resetUrl,
+        });
+      }
+
+      return sendSuccess(
+        res,
+        { sent: true },
+        "If an account exists for this email, a password reset link has been sent.",
+      );
+    } catch (err) {
+      next(err);
+    }
+  },
+);
+
+router.post(
+  "/reset-password",
+  authRateLimiter,
+  validateBody(resetPasswordSchema),
+  async (req, res, next) => {
+    try {
+      const { token, password } = req.body;
+      const record = await prisma.passwordResetToken.findUnique({
+        where: { tokenHash: sha256Hex(token) },
+      });
+      if (!record || record.usedAt || record.expiresAt < new Date()) {
+        throw new BadRequestError("Invalid or expired password reset link");
+      }
+
+      const passwordHash = await bcrypt.hash(password, 12);
+      await prisma.$transaction([
+        prisma.user.update({
+          where: { id: record.userId },
+          data: {
+            passwordHash,
+            mustChangePassword: false,
+            passwordChangedAt: new Date(),
+          },
+        }),
+        prisma.passwordResetToken.update({
+          where: { id: record.id },
+          data: { usedAt: new Date() },
+        }),
+        prisma.refreshToken.deleteMany({ where: { userId: record.userId } }),
+      ]);
+
+      return sendSuccess(res, { reset: true }, "Password has been reset. Please sign in.");
     } catch (err) {
       next(err);
     }
