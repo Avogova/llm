@@ -324,11 +324,9 @@ router.post(
           ctaLabel: "Reset Password",
           ctaUrl: resetUrl,
         });
-        if (!emailResult.sent) {
-          console.error(
-            `[forgot-password] email not sent for user ${user.id}: provider=${emailResult.provider} reason=${emailResult.reason ?? "unknown"}`,
-          );
-        }
+        console.log(
+          `[forgot-password] email result for user ${user.id}: sent=${emailResult.sent} provider=${emailResult.provider} reason=${emailResult.reason ?? "-"}`,
+        );
       }
 
       return sendSuccess(
