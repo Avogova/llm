@@ -63,9 +63,12 @@ export default function StudentCoursesPage() {
               <div>
                 <div className="mb-2 flex items-center justify-between">
                   <Badge variant="outline">{enr.course.category?.name}</Badge>
-                  <Badge variant={enr.status === "COMPLETED" ? "success" : "cyan"}>
-                    {enr.progressPercent}%
-                  </Badge>
+                  <div className="flex items-center gap-1.5">
+                    {enr.globalAccess ? <Badge variant="navy">All Students</Badge> : null}
+                    <Badge variant={enr.status === "COMPLETED" ? "success" : "cyan"}>
+                      {enr.progressPercent}%
+                    </Badge>
+                  </div>
                 </div>
                 <h3 className="text-base font-bold text-foreground">{enr.course.title}</h3>
                 <p className="mt-1 text-xs text-muted-foreground">
@@ -85,13 +88,15 @@ export default function StudentCoursesPage() {
                     <PlayCircle className="h-4 w-4" /> Open Player
                   </Button>
                 </Link>
-                <Button
-                  size="sm"
-                  variant="outline"
-                  onClick={() => messageMentor(enr.course.mentorId, enr.course.id)}
-                >
-                  <MessageSquare className="h-4 w-4" />
-                </Button>
+                {!enr.globalAccess ? (
+                  <Button
+                    size="sm"
+                    variant="outline"
+                    onClick={() => messageMentor(enr.course.mentorId, enr.course.id)}
+                  >
+                    <MessageSquare className="h-4 w-4" />
+                  </Button>
+                ) : null}
               </div>
             </Card>
           ))}

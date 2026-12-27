@@ -13,6 +13,7 @@ import {
   authenticate,
   optionalAuthenticate,
   requireApprovedMentor,
+  requireContentManager,
   requireRole,
 } from "../../middleware/auth";
 import { validateBody } from "../../middleware/validate";
@@ -22,6 +23,15 @@ import { parsePagination, sendPaginated, sendSuccess } from "../../utils/respons
 import { uniqueSlug } from "../../utils/slug";
 
 const router = Router();
+
+// Course owners (mentors) always manage their content; admins may manage
+// content of globally-accessible courses (e.g. Placement Training).
+function canManageCourseContent(
+  user: { id: string; role: Role },
+  course: { mentorId: string; isGlobalAccess: boolean },
+) {
+  return course.mentorId === user.id || (user.role === Role.ADMIN && course.isGlobalAccess);
+}
 
 // ============================================================================
 // PUBLIC COURSE CATALOG & DETAILS
@@ -135,8 +145,13 @@ router.get("/:id", optionalAuthenticate, async (req, res, next) => {
       isEnrolled = Boolean(enrollment && enrollment.status !== "CANCELLED");
     }
 
-    // Protect paid/non-preview lesson URLs & resources unless enrolled, owner, or admin
-    const canAccessFullContent = isEnrolled || isOwner || isAdmin;
+    // Protect paid/non-preview lesson URLs & resources unless enrolled, owner, admin,
+    // or the course is globally accessible to students
+    const canAccessFullContent =
+      isEnrolled ||
+      isOwner ||
+      isAdmin ||
+      (course.isGlobalAccess && req.user?.role === Role.STUDENT);
     const sanitizedModules = course.modules.map((mod) => ({
       ...mod,
       lessons: mod.lessons.map((lesson) => {
@@ -263,6 +278,9 @@ router.patch(
             ? { learningObjectives: req.body.learningObjectives }
             : {}),
           ...(req.body.prerequisites !== undefined ? { prerequisites: req.body.prerequisites } : {}),
+          ...(req.user!.role === Role.ADMIN && req.body.isGlobalAccess !== undefined
+            ? { isGlobalAccess: req.body.isGlobalAccess }
+            : {}),
         },
         include: {
           category: { select: { id: true, name: true } },
@@ -364,13 +382,15 @@ router.delete(
 router.post(
   "/:id/modules",
   authenticate,
-  requireApprovedMentor,
+  requireContentManager,
   validateBody(moduleSchema),
   async (req, res, next) => {
     try {
       const course = await prisma.course.findUnique({ where: { id: String(req.params.id) } });
       if (!course) throw new NotFoundError("Course not found");
-      if (course.mentorId !== req.user!.id) throw new ForbiddenError("Not course owner");
+      if (!canManageCourseContent(req.user!, course)) {
+        throw new ForbiddenError("Not course owner");
+      }
 
       const maxOrder = await prisma.courseModule.aggregate({
         where: { courseId: course.id },
@@ -401,16 +421,18 @@ export const modulesRouter = Router();
 modulesRouter.patch(
   "/:id",
   authenticate,
-  requireApprovedMentor,
+  requireContentManager,
   validateBody(moduleSchema.partial()),
   async (req, res, next) => {
     try {
       const mod = await prisma.courseModule.findUnique({
         where: { id: String(req.params.id) },
-        include: { course: { select: { mentorId: true } } },
+        include: { course: { select: { mentorId: true, isGlobalAccess: true } } },
       });
       if (!mod) throw new NotFoundError("Module not found");
-      if (mod.course.mentorId !== req.user!.id) throw new ForbiddenError("Not course owner");
+      if (!canManageCourseContent(req.user!, mod.course)) {
+        throw new ForbiddenError("Not course owner");
+      }
 
       const updated = await prisma.courseModule.update({
         where: { id: mod.id },
@@ -427,14 +449,16 @@ modulesRouter.patch(
   },
 );
 
-modulesRouter.delete("/:id", authenticate, requireApprovedMentor, async (req, res, next) => {
+modulesRouter.delete("/:id", authenticate, requireContentManager, async (req, res, next) => {
   try {
     const mod = await prisma.courseModule.findUnique({
       where: { id: String(req.params.id) },
-      include: { course: { select: { mentorId: true } } },
+      include: { course: { select: { mentorId: true, isGlobalAccess: true } } },
     });
     if (!mod) throw new NotFoundError("Module not found");
-    if (mod.course.mentorId !== req.user!.id) throw new ForbiddenError("Not course owner");
+    if (!canManageCourseContent(req.user!, mod.course)) {
+      throw new ForbiddenError("Not course owner");
+    }
 
     await prisma.courseModule.delete({ where: { id: mod.id } });
     return sendSuccess(res, { deleted: true }, "Module deleted");
@@ -448,16 +472,18 @@ export const lessonsRouter = Router();
 lessonsRouter.post(
   "/",
   authenticate,
-  requireApprovedMentor,
+  requireContentManager,
   validateBody(lessonSchema),
   async (req, res, next) => {
     try {
       const mod = await prisma.courseModule.findUnique({
         where: { id: req.body.moduleId },
-        include: { course: { select: { mentorId: true } } },
+        include: { course: { select: { mentorId: true, isGlobalAccess: true } } },
       });
       if (!mod) throw new NotFoundError("Module not found");
-      if (mod.course.mentorId !== req.user!.id) throw new ForbiddenError("Not course owner");
+      if (!canManageCourseContent(req.user!, mod.course)) {
+        throw new ForbiddenError("Not course owner");
+      }
 
       const maxOrder = await prisma.lesson.aggregate({
         where: { moduleId: mod.id },
@@ -491,16 +517,18 @@ lessonsRouter.post(
 lessonsRouter.patch(
   "/:id",
   authenticate,
-  requireApprovedMentor,
+  requireContentManager,
   validateBody(updateLessonSchema),
   async (req, res, next) => {
     try {
       const lesson = await prisma.lesson.findUnique({
         where: { id: String(req.params.id) },
-        include: { module: { include: { course: { select: { mentorId: true } } } } },
+        include: {
+          module: { include: { course: { select: { mentorId: true, isGlobalAccess: true } } } },
+        },
       });
       if (!lesson) throw new NotFoundError("Lesson not found");
-      if (lesson.module.course.mentorId !== req.user!.id) {
+      if (!canManageCourseContent(req.user!, lesson.module.course)) {
         throw new ForbiddenError("Not course owner");
       }
 
@@ -528,14 +556,16 @@ lessonsRouter.patch(
   },
 );
 
-lessonsRouter.delete("/:id", authenticate, requireApprovedMentor, async (req, res, next) => {
+lessonsRouter.delete("/:id", authenticate, requireContentManager, async (req, res, next) => {
   try {
     const lesson = await prisma.lesson.findUnique({
       where: { id: String(req.params.id) },
-      include: { module: { include: { course: { select: { mentorId: true } } } } },
+      include: {
+        module: { include: { course: { select: { mentorId: true, isGlobalAccess: true } } } },
+      },
     });
     if (!lesson) throw new NotFoundError("Lesson not found");
-    if (lesson.module.course.mentorId !== req.user!.id) {
+    if (!canManageCourseContent(req.user!, lesson.module.course)) {
       throw new ForbiddenError("Not course owner");
     }
 
@@ -549,16 +579,18 @@ lessonsRouter.delete("/:id", authenticate, requireApprovedMentor, async (req, re
 lessonsRouter.post(
   "/:id/resources",
   authenticate,
-  requireApprovedMentor,
+  requireContentManager,
   validateBody(lessonResourceSchema),
   async (req, res, next) => {
     try {
       const lesson = await prisma.lesson.findUnique({
         where: { id: String(req.params.id) },
-        include: { module: { include: { course: { select: { mentorId: true } } } } },
+        include: {
+          module: { include: { course: { select: { mentorId: true, isGlobalAccess: true } } } },
+        },
       });
       if (!lesson) throw new NotFoundError("Lesson not found");
-      if (lesson.module.course.mentorId !== req.user!.id) {
+      if (!canManageCourseContent(req.user!, lesson.module.course)) {
         throw new ForbiddenError("Not course owner");
       }
 
@@ -579,14 +611,20 @@ lessonsRouter.post(
   },
 );
 
-lessonsRouter.delete("/resources/:resourceId", authenticate, requireApprovedMentor, async (req, res, next) => {
+lessonsRouter.delete("/resources/:resourceId", authenticate, requireContentManager, async (req, res, next) => {
   try {
     const resource = await prisma.lessonResource.findUnique({
       where: { id: String(req.params.resourceId) },
-      include: { lesson: { include: { module: { include: { course: { select: { mentorId: true } } } } } } },
+      include: {
+        lesson: {
+          include: {
+            module: { include: { course: { select: { mentorId: true, isGlobalAccess: true } } } },
+          },
+        },
+      },
     });
     if (!resource) throw new NotFoundError("Resource not found");
-    if (resource.lesson.module.course.mentorId !== req.user!.id) {
+    if (!canManageCourseContent(req.user!, resource.lesson.module.course)) {
       throw new ForbiddenError("Not course owner");
     }
 

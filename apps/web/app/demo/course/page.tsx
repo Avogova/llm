@@ -4,7 +4,9 @@ import React, { Suspense, useEffect, useMemo, useState } from "react";
 import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
 import {
+  ArrowLeft,
   BookOpen,
+  Briefcase,
   CheckCircle2,
   Circle,
   Clock,
@@ -18,7 +20,12 @@ import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { DemoVideoPlayer } from "@/components/demo/video-player";
-import { getDemoCourse, getAllDemoLessons, type DemoLesson } from "@/lib/demo/demoCourses";
+import {
+  getDemoCourse,
+  getAllDemoLessons,
+  PLACEMENT_TRAINING_COURSE_ID,
+  type DemoLesson,
+} from "@/lib/demo/demoCourses";
 import { canAccessDemoCourse, getDemoSession, logoutDemo } from "@/lib/demo/demoAuth";
 import {
   getCourseProgressPercent,
@@ -63,7 +70,8 @@ function CourseDashboardInner() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [course?.id]);
 
-  if (!course || !session || session.courseId !== course.id) {
+  const isSharedCourse = course?.id === PLACEMENT_TRAINING_COURSE_ID;
+  if (!course || !session || (session.courseId !== course.id && !isSharedCourse)) {
     return (
       <div className="flex min-h-screen items-center justify-center bg-background text-sm text-muted-foreground">
         Verifying access...
@@ -102,6 +110,19 @@ function CourseDashboardInner() {
             <Badge variant="cyan">DEMO COURSE</Badge>
           </div>
           <div className="flex items-center gap-3">
+            {!isSharedCourse ? (
+              <Link href={`/demo/course?course=${PLACEMENT_TRAINING_COURSE_ID}`}>
+                <Button variant="outline" size="sm">
+                  <Briefcase className="h-4 w-4" /> Placement Training
+                </Button>
+              </Link>
+            ) : (
+              <Link href={`/demo/course?course=${session.courseId}`}>
+                <Button variant="outline" size="sm">
+                  <ArrowLeft className="h-4 w-4" /> Back to My Course
+                </Button>
+              </Link>
+            )}
             <div className="hidden text-right sm:block">
               <p className="text-sm font-semibold">{session.username}</p>
               <p className="text-[11px] text-muted-foreground">{course.title}</p>

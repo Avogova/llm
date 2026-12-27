@@ -746,7 +746,49 @@ export const DEMO_COURSES: DemoCourse[] = [
       },
     ],
   },
+  {
+    // Shared placement-readiness course — accessible to every demo student
+    // regardless of which course account they signed in with.
+    id: "placement-training",
+    slug: "placement-training",
+    title: "Placement Training",
+    description:
+      "A common placement-readiness program for all students — resume building, aptitude practice, group discussion skills and interview preparation. No separate enrollment required.",
+    category: "Placements & Career",
+    instructor: "AVGOVA Careers Team",
+    instructorRole: "Placement Cell",
+    skillLevel: "Beginner",
+    durationMinutes: 0,
+    modules: [
+      {
+        id: "pt-m1",
+        title: "Resume Preparation",
+        summary: "Build a recruiter-ready resume and LinkedIn profile.",
+        lessons: [],
+      },
+      {
+        id: "pt-m2",
+        title: "Aptitude",
+        summary: "Quantitative, logical and verbal reasoning practice.",
+        lessons: [],
+      },
+      {
+        id: "pt-m3",
+        title: "Group Discussion",
+        summary: "Communication, leadership and GD strategies.",
+        lessons: [],
+      },
+      {
+        id: "pt-m4",
+        title: "Interview Preparation",
+        summary: "Technical, HR and behavioral interview readiness.",
+        lessons: [],
+      },
+    ],
+  },
 ];
+
+export const PLACEMENT_TRAINING_COURSE_ID = "placement-training";
 
 export function getDemoCourse(idOrSlug: string): DemoCourse | undefined {
   return DEMO_COURSES.find((c) => c.id === idOrSlug || c.slug === idOrSlug);

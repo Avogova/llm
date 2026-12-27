@@ -16,7 +16,9 @@ import {
 } from "lucide-react";
 import { toast } from "sonner";
 import { DashboardShell } from "@/components/layout/dashboard-shell";
+import { ADMIN_NAV_ITEMS } from "@/components/dashboards/admin-nav";
 import { MENTOR_NAV_ITEMS } from "@/components/dashboards/mentor-nav";
+import { useAuth } from "@/hooks/use-auth";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
@@ -63,6 +65,8 @@ interface BuilderCourse {
 
 function CourseBuilderPage() {
   const id = useSearchParams().get("id") ?? "";
+  const { user } = useAuth();
+  const isAdmin = user?.role === "ADMIN";
   const [course, setCourse] = useState<BuilderCourse | null>(null);
   const [loading, setLoading] = useState(true);
 
@@ -330,9 +334,13 @@ function CourseBuilderPage() {
   }
 
   return (
-    <DashboardShell roleRequired="MENTOR" navItems={MENTOR_NAV_ITEMS} title="Course Builder">
+    <DashboardShell
+      roleRequired={["MENTOR", "ADMIN"]}
+      navItems={isAdmin ? ADMIN_NAV_ITEMS : MENTOR_NAV_ITEMS}
+      title="Course Builder"
+    >
       <div className="mb-6 flex flex-wrap items-center justify-between gap-3">
-        <Link href="/mentor/courses">
+        <Link href={isAdmin ? "/admin/courses" : "/mentor/courses"}>
           <Button variant="outline" size="sm">
             <ArrowLeft className="h-4 w-4" /> Back to Courses
           </Button>
@@ -342,7 +350,7 @@ function CourseBuilderPage() {
             <Badge variant={course.status === "PUBLISHED" ? "success" : "warning"}>
               {course.status}
             </Badge>
-            {course.status === "DRAFT" || course.status === "REJECTED" ? (
+            {!isAdmin && (course.status === "DRAFT" || course.status === "REJECTED") ? (
               <Button size="sm" onClick={handleSubmitForApproval}>
                 <Send className="h-4 w-4" /> Submit for Approval
               </Button>

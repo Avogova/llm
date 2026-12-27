@@ -16,11 +16,28 @@ router.post("/", requireRole(Role.STUDENT), validateBody(enrollmentSchema), asyn
   try {
     const course = await prisma.course.findUnique({
       where: { id: req.body.courseId },
-      select: { id: true, title: true, status: true, courseType: true, mentorId: true },
+      select: {
+        id: true,
+        title: true,
+        status: true,
+        courseType: true,
+        mentorId: true,
+        isGlobalAccess: true,
+      },
     });
 
     if (!course || course.status !== CourseStatus.PUBLISHED) {
       throw new NotFoundError("Published course not found");
+    }
+
+    // Globally-accessible courses need no enrollment — progress is tracked
+    // per lesson and kept out of enrollment metrics.
+    if (course.isGlobalAccess) {
+      return sendSuccess(
+        res,
+        { globalAccess: true },
+        "This course is already available to all students",
+      );
     }
 
     if (course.courseType === CourseType.PAID) {
@@ -84,7 +101,45 @@ router.get("/my-courses", requireRole(Role.STUDENT), async (req, res, next) => {
         },
       },
     });
-    return sendSuccess(res, enrollments);
+
+    // Globally-accessible courses (e.g. Placement Training) appear for every
+    // student without an enrollment row. Progress is computed from lesson
+    // completions so it stays separate from enrollment metrics.
+    const globalCourses = await prisma.course.findMany({
+      where: { isGlobalAccess: true, status: CourseStatus.PUBLISHED },
+      orderBy: { createdAt: "asc" },
+      include: {
+        category: { select: { id: true, name: true } },
+        mentor: { select: { id: true, fullName: true, avatarUrl: true } },
+        _count: { select: { modules: true } },
+      },
+    });
+
+    const globalEntries = await Promise.all(
+      globalCourses.map(async (course) => {
+        const [totalLessons, completedLessons] = await Promise.all([
+          prisma.lesson.count({ where: { module: { courseId: course.id } } }),
+          prisma.lessonProgress.count({
+            where: {
+              studentId: req.user!.id,
+              isCompleted: true,
+              lesson: { module: { courseId: course.id } },
+            },
+          }),
+        ]);
+        return {
+          id: `global-${course.id}`,
+          globalAccess: true,
+          status: EnrollmentStatus.ACTIVE,
+          progressPercent:
+            totalLessons > 0 ? Math.round((completedLessons / totalLessons) * 100) : 0,
+          enrolledAt: course.publishedAt ?? course.createdAt,
+          course,
+        };
+      }),
+    );
+
+    return sendSuccess(res, [...globalEntries, ...enrollments]);
   } catch (err) {
     next(err);
   }
@@ -150,6 +205,43 @@ router.get("/dashboard-overview", requireRole(Role.STUDENT), async (req, res, ne
           )
         : 0;
 
+    // Globally-accessible courses (e.g. Placement Training) — shown to every
+    // student, tracked separately from enrollment metrics.
+    const globalCourses = await prisma.course.findMany({
+      where: { isGlobalAccess: true, status: CourseStatus.PUBLISHED },
+      orderBy: { createdAt: "asc" },
+      select: {
+        id: true,
+        title: true,
+        slug: true,
+        subtitle: true,
+        thumbnailUrl: true,
+        description: true,
+      },
+    });
+
+    const globalCourseSummaries = await Promise.all(
+      globalCourses.map(async (course) => {
+        const [totalLessons, completedLessons] = await Promise.all([
+          prisma.lesson.count({ where: { module: { courseId: course.id } } }),
+          prisma.lessonProgress.count({
+            where: {
+              studentId,
+              isCompleted: true,
+              lesson: { module: { courseId: course.id } },
+            },
+          }),
+        ]);
+        return {
+          ...course,
+          totalLessons,
+          completedLessons,
+          progressPercent:
+            totalLessons > 0 ? Math.round((completedLessons / totalLessons) * 100) : 0,
+        };
+      }),
+    );
+
     return sendSuccess(res, {
       metrics: {
         enrolledCourses: enrollments.length,
@@ -160,6 +252,7 @@ router.get("/dashboard-overview", requireRole(Role.STUDENT), async (req, res, ne
         certificatesEarned: certificatesCount,
       },
       enrollments,
+      globalCourses: globalCourseSummaries,
       upcomingClasses,
       pendingAssignments,
       recentNotifications,

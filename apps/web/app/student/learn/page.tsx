@@ -37,6 +37,7 @@ interface PlayerData {
   course: {
     id: string;
     title: string;
+    isGlobalAccess?: boolean;
     mentor: { fullName: string };
     modules: {
       id: string;
@@ -44,7 +45,8 @@ interface PlayerData {
       lessons: PlayerLesson[];
     }[];
   };
-  enrollment: { progressPercent: number; status: string };
+  enrollment: { progressPercent: number; status: string } | null;
+  progressPercent?: number;
 }
 
 function CourseLearningPlayerPage() {
@@ -122,9 +124,11 @@ function CourseLearningPlayerPage() {
 
             <div className="flex items-center gap-3">
               <span className="text-sm font-semibold">
-                Progress: {data.enrollment.progressPercent}%
+                Progress:{" "}
+                {data.enrollment?.progressPercent ?? data.progressPercent ?? 0}%
               </span>
-              {data.enrollment.progressPercent === 100 ? (
+              {!data.course.isGlobalAccess &&
+              (data.enrollment?.progressPercent ?? data.progressPercent ?? 0) === 100 ? (
                 <Link href="/student/certificates">
                   <Button size="sm" variant="accent">
                     <Award className="h-4 w-4" /> Claim Certificate

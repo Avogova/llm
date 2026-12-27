@@ -1,7 +1,8 @@
 "use client";
 
 import React, { useEffect, useState } from "react";
-import { Archive, BookOpen, Check, Plus, X } from "lucide-react";
+import Link from "next/link";
+import { Archive, BookOpen, Check, PenLine, Plus, X } from "lucide-react";
 import { toast } from "sonner";
 import { DashboardShell } from "@/components/layout/dashboard-shell";
 import { ADMIN_NAV_ITEMS } from "@/components/dashboards/admin-nav";
@@ -21,6 +22,7 @@ interface AdminCourse {
   price: string | number;
   mentor: { fullName: string };
   category: { name: string };
+  isGlobalAccess?: boolean;
   _count: { modules: number; enrollments: number };
 }
 
@@ -137,6 +139,7 @@ export default function AdminCoursesPage() {
                       <div className="flex flex-wrap items-center gap-2">
                         <BookOpen className="h-4 w-4 text-brand-blue" />
                         <h3 className="font-bold text-foreground">{c.title}</h3>
+                        {c.isGlobalAccess ? <Badge variant="navy">All Students</Badge> : null}
                         <Badge
                           variant={
                             c.status === "PUBLISHED"
@@ -157,6 +160,13 @@ export default function AdminCoursesPage() {
                     </div>
 
                     <div className="flex flex-wrap gap-2">
+                      {c.isGlobalAccess ? (
+                        <Link href={`/mentor/courses/detail?id=${c.id}`}>
+                          <Button size="sm" variant="outline">
+                            <PenLine className="h-3.5 w-3.5" /> Manage Content
+                          </Button>
+                        </Link>
+                      ) : null}
                       {c.status === "PENDING_APPROVAL" ? (
                         <>
                           <Button size="sm" onClick={() => handleCourseAction(c.id, "approve")}>

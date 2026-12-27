@@ -43,7 +43,9 @@ router.get("/courses/:courseId", async (req, res, next) => {
     });
 
     const isEnrolled = Boolean(enrollment && enrollment.status !== EnrollmentStatus.CANCELLED);
-    if (!isEnrolled && !isOwnerOrAdmin) {
+    const isGlobalStudent =
+      course.isGlobalAccess && req.user!.role === Role.STUDENT;
+    if (!isEnrolled && !isOwnerOrAdmin && !isGlobalStudent) {
       throw new ForbiddenError("You must be enrolled in this course to access the learning player");
     }
 
@@ -56,6 +58,11 @@ router.get("/courses/:courseId", async (req, res, next) => {
     const completedSet = new Set(
       progressRecords.filter((p) => p.isCompleted).map((p) => p.lessonId),
     );
+
+    const totalLessons = course.modules.reduce((sum, m) => sum + m.lessons.length, 0);
+    const completedCount = progressRecords.filter((p) => p.isCompleted).length;
+    const computedProgress =
+      totalLessons > 0 ? Math.round((completedCount / totalLessons) * 100) : 0;
 
     const modulesWithPlayback = course.modules.map((mod) => ({
       ...mod,
@@ -75,6 +82,7 @@ router.get("/courses/:courseId", async (req, res, next) => {
         modules: modulesWithPlayback,
       },
       enrollment,
+      progressPercent: enrollment?.progressPercent ?? computedProgress,
     });
   } catch (err) {
     next(err);
@@ -89,7 +97,9 @@ router.get("/lessons/:lessonId", async (req, res, next) => {
         resources: true,
         module: {
           include: {
-            course: { select: { id: true, mentorId: true, status: true, title: true } },
+            course: {
+              select: { id: true, mentorId: true, status: true, title: true, isGlobalAccess: true },
+            },
           },
         },
       },
@@ -101,7 +111,8 @@ router.get("/lessons/:lessonId", async (req, res, next) => {
     const isOwnerOrAdmin =
       req.user!.role === Role.ADMIN || req.user!.id === course.mentorId;
 
-    if (!isOwnerOrAdmin && !lesson.isPreview) {
+    const isGlobalStudent = course.isGlobalAccess && req.user!.role === Role.STUDENT;
+    if (!isOwnerOrAdmin && !isGlobalStudent && !lesson.isPreview) {
       const enrollment = await prisma.enrollment.findUnique({
         where: {
           studentId_courseId: { studentId: req.user!.id, courseId: course.id },
@@ -134,7 +145,7 @@ router.post(
         include: {
           module: {
             include: {
-              course: { select: { id: true, title: true } },
+              course: { select: { id: true, title: true, isGlobalAccess: true } },
             },
           },
         },
@@ -142,12 +153,17 @@ router.post(
       if (!lesson) throw new NotFoundError("Lesson not found");
 
       const courseId = lesson.module.courseId;
-      const enrollment = await prisma.enrollment.findUnique({
-        where: {
-          studentId_courseId: { studentId: req.user!.id, courseId },
-        },
-      });
-      if (!enrollment || enrollment.status === EnrollmentStatus.CANCELLED) {
+      const isGlobalCourse =
+        lesson.module.course.isGlobalAccess && req.user!.role === Role.STUDENT;
+
+      const enrollment = isGlobalCourse
+        ? null
+        : await prisma.enrollment.findUnique({
+            where: {
+              studentId_courseId: { studentId: req.user!.id, courseId },
+            },
+          });
+      if (!isGlobalCourse && (!enrollment || enrollment.status === EnrollmentStatus.CANCELLED)) {
         throw new ForbiddenError("You must be enrolled in this course to track lesson progress");
       }
 
@@ -180,19 +196,35 @@ router.post(
 
       const progressPercent =
         totalLessons > 0 ? Math.min(100, Math.round((completedLessons / totalLessons) * 100)) : 100;
+
+      // Global-access courses (e.g. Placement Training) track progress per
+      // lesson only — no enrollment row, certificate, or course metrics.
+      if (isGlobalCourse) {
+        return sendSuccess(res, {
+          progressPercent,
+          completedLessons,
+          totalLessons,
+          enrollment: null,
+        });
+      }
+
       const isNowCompleted = progressPercent === 100;
+      const activeEnrollment = enrollment!;
 
       const updatedEnrollment = await prisma.enrollment.update({
-        where: { id: enrollment.id },
+        where: { id: activeEnrollment.id },
         data: {
           progressPercent,
           ...(isNowCompleted
-            ? { status: EnrollmentStatus.COMPLETED, completedAt: enrollment.completedAt || new Date() }
+            ? {
+                status: EnrollmentStatus.COMPLETED,
+                completedAt: activeEnrollment.completedAt || new Date(),
+              }
             : {}),
         },
       });
 
-      if (isNowCompleted && enrollment.status !== EnrollmentStatus.COMPLETED) {
+      if (isNowCompleted && activeEnrollment.status !== EnrollmentStatus.COMPLETED) {
         await notifyUser({
           userId: req.user!.id,
           type: NotificationType.COURSE_COMPLETION,

@@ -1,7 +1,7 @@
 // Frontend-only demo authentication. Credentials are public demo values —
 // this is NOT real authentication and stores no sensitive data.
 
-import { getDemoCourse } from "./demoCourses";
+import { getDemoCourse, PLACEMENT_TRAINING_COURSE_ID } from "./demoCourses";
 import { findDemoCredential } from "./demoCredentials";
 
 const SESSION_KEY = "avgova-demo-session";
@@ -58,5 +58,8 @@ export function logoutDemo(): void {
 
 export function canAccessDemoCourse(courseId: string): boolean {
   const session = getDemoSession();
-  return Boolean(session && session.courseId === courseId);
+  if (!session) return false;
+  // Placement Training is a shared module — every demo student can open it.
+  if (courseId === PLACEMENT_TRAINING_COURSE_ID) return true;
+  return session.courseId === courseId;
 }

@@ -121,6 +121,7 @@ export const updateCourseSchema = z.object({
   durationMinutes: z.coerce.number().int().min(0).max(100000).optional(),
   learningObjectives: z.array(z.string().trim().min(2).max(300)).max(20).optional(),
   prerequisites: z.array(z.string().trim().min(2).max(300)).max(20).optional(),
+  isGlobalAccess: z.boolean().optional(),
 });
 
 export const moduleSchema = z.object({

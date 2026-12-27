@@ -38,6 +38,7 @@ interface CourseDetail {
   learningObjectives: string[];
   prerequisites: string[];
   isEnrolled: boolean;
+  isGlobalAccess?: boolean;
   category: { id: string; name: string };
   mentor: {
     id: string;
@@ -283,7 +284,8 @@ function CourseDetailPage() {
                   </Badge>
                 </div>
 
-                {course.isEnrolled ? (
+                {course.isEnrolled ||
+                (course.isGlobalAccess && user?.role === "STUDENT") ? (
                   <Link href={`/student/learn?id=${course.id}`}>
                     <Button className="w-full" size="lg">
                       Continue Learning <ArrowRight className="h-4 w-4" />

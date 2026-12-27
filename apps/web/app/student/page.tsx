@@ -2,7 +2,7 @@
 
 import React, { useEffect, useState } from "react";
 import Link from "next/link";
-import { Award, BookOpen, Calendar, ClipboardList, Compass } from "lucide-react";
+import { Award, BookOpen, Briefcase, Calendar, ClipboardList, Compass, PlayCircle } from "lucide-react";
 import { DashboardShell } from "@/components/layout/dashboard-shell";
 import { STUDENT_NAV_ITEMS } from "@/components/dashboards/student-nav";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
@@ -26,6 +26,16 @@ interface StudentOverview {
     id: string;
     progressPercent: number;
     course: { id: string; title: string; mentor: { fullName: string } };
+  }[];
+  globalCourses: {
+    id: string;
+    title: string;
+    slug: string;
+    subtitle?: string | null;
+    thumbnailUrl?: string | null;
+    totalLessons: number;
+    completedLessons: number;
+    progressPercent: number;
   }[];
   upcomingClasses: {
     id: string;
@@ -82,6 +92,51 @@ export default function StudentOverviewPage() {
               </Link>
             </CardContent>
           </Card>
+
+          {data.globalCourses.length > 0 ? (
+            <div className="space-y-3">
+              {data.globalCourses.map((gc) => (
+                <Card
+                  key={gc.id}
+                  className="border-brand-blue/40 bg-gradient-to-r from-brand-navy to-brand-blue text-white"
+                >
+                  <CardContent className="flex flex-col justify-between gap-4 p-6 sm:flex-row sm:items-center">
+                    <div className="flex items-start gap-4">
+                      <div className="flex h-12 w-12 shrink-0 items-center justify-center rounded-xl bg-white/10">
+                        <Briefcase className="h-6 w-6 text-brand-cyan" />
+                      </div>
+                      <div>
+                        <p className="text-xs font-semibold uppercase tracking-wider text-brand-cyan">
+                          Available to all students
+                        </p>
+                        <h3 className="mt-0.5 text-xl font-bold">{gc.title}</h3>
+                        {gc.subtitle ? (
+                          <p className="mt-1 text-sm text-blue-100">{gc.subtitle}</p>
+                        ) : null}
+                        <div className="mt-2 flex items-center gap-3 text-xs text-blue-100">
+                          <span>
+                            {gc.completedLessons}/{gc.totalLessons} lessons completed
+                          </span>
+                          <div className="h-1.5 w-32 overflow-hidden rounded-full bg-white/20">
+                            <div
+                              className="h-full bg-brand-cyan"
+                              style={{ width: `${gc.progressPercent}%` }}
+                            />
+                          </div>
+                          <span className="font-semibold">{gc.progressPercent}%</span>
+                        </div>
+                      </div>
+                    </div>
+                    <Link href={`/student/learn?id=${gc.id}`}>
+                      <Button variant="accent">
+                        <PlayCircle className="h-4 w-4" /> Start Training
+                      </Button>
+                    </Link>
+                  </CardContent>
+                </Card>
+              ))}
+            </div>
+          ) : null}
 
           <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
             {[

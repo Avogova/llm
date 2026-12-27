@@ -164,3 +164,18 @@ export function requireApprovedMentor(req: Request, _res: Response, next: NextFu
   }
   next();
 }
+
+// Allows approved mentors and active admins to manage course content.
+// Per-course ownership/global-access checks still happen inside each handler.
+export function requireContentManager(req: Request, _res: Response, next: NextFunction) {
+  if (!req.user) {
+    return next(new UnauthorizedError());
+  }
+  if (req.user.role === Role.ADMIN) {
+    if (req.user.status !== AccountStatus.ACTIVE) {
+      return next(new ForbiddenError("Admin account must be active"));
+    }
+    return next();
+  }
+  return requireApprovedMentor(req, _res, next);
+}

@@ -34,12 +34,13 @@ export function DashboardShell({
   title,
   children,
 }: {
-  roleRequired: UserRole;
+  roleRequired: UserRole | UserRole[];
   navItems: SidebarNavItem[];
   title: string;
   children: React.ReactNode;
 }) {
   const { user, loading, logout } = useAuth();
+  const allowedRoles = Array.isArray(roleRequired) ? roleRequired : [roleRequired];
   const pathname = usePathname();
   const normalizedPath = pathname === "/" ? "/" : pathname.replace(/\/+$/, "");
   const router = useRouter();
@@ -50,12 +51,13 @@ export function DashboardShell({
 
   useEffect(() => {
     if (!loading) {
-      if (!user || user.role !== roleRequired) {
-        router.replace(getLoginPathForRole(roleRequired));
+      if (!user || !allowedRoles.includes(user.role)) {
+        router.replace(getLoginPathForRole(allowedRoles[0]));
       } else if (user.mustChangePassword) {
         router.replace("/change-password");
       }
     }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [user, loading, roleRequired, router]);
 
   useEffect(() => {
@@ -80,7 +82,12 @@ export function DashboardShell({
     }
   }
 
-  if (loading || !user || user.role !== roleRequired || user.mustChangePassword) {
+  if (
+    loading ||
+    !user ||
+    !allowedRoles.includes(user.role) ||
+    user.mustChangePassword
+  ) {
     return (
       <div className="flex min-h-screen items-center justify-center bg-background">
         <div className="flex flex-col items-center gap-3">
@@ -114,7 +121,7 @@ export function DashboardShell({
           {navItems.map((item) => {
             const Icon = item.icon;
             const active =
-              item.href === `/${roleRequired.toLowerCase()}`
+              item.href === `/${user.role.toLowerCase()}`
                 ? normalizedPath === item.href
                 : normalizedPath.startsWith(item.href);
 
