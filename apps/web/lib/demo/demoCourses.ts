@@ -764,25 +764,37 @@ export const DEMO_COURSES: DemoCourse[] = [
         id: "pt-m1",
         title: "Resume Preparation",
         summary: "Build a recruiter-ready resume and LinkedIn profile.",
-        lessons: [],
+        lessons: [
+          lesson("pt-m1-l1", "5 Resume Formats ATS Always Rejects — Free Template for Freshers (2026)", "Learn which resume formats Applicant Tracking Systems reject and get a free freshers template that parses correctly.", "Resume Preparation", 12, "https://www.youtube.com/watch?v=18qMKn_RtMw"),
+          lesson("pt-m1-l2", "Best Resume Format for Freshers in 2026 | Perfect Resume Tips", "Step-by-step resume formatting tips for freshers — structure, keywords and common mistakes to avoid.", "Resume Preparation", 10, "https://www.youtube.com/watch?v=H8BIFwfcBxs"),
+        ],
       },
       {
         id: "pt-m2",
         title: "Aptitude",
         summary: "Quantitative, logical and verbal reasoning practice.",
-        lessons: [],
+        lessons: [
+          lesson("pt-m2-l1", "Aptitude & Reasoning Playlist", "A curated playlist covering quantitative aptitude, reasoning and problem-solving topics for placements.", "Aptitude", 0, "https://youtube.com/playlist?list=PLMufDeLh5x2CuBcH_y1hmvmwIBgtFxVdv"),
+          lesson("pt-m2-l2", "Extended Lockdown Training Day 30 - Probability", "Probability concepts and practice questions for placement aptitude tests.", "Aptitude", 45, "https://youtu.be/Ve2rH66dwV4"),
+          lesson("pt-m2-l3", "Extended Lockdown Training Day 10 - Directions & Blood Relations", "Directions sense and blood-relation reasoning — frequent GD/interview aptitude topics.", "Aptitude", 40, "https://youtu.be/QE3H7WCaOpY"),
+        ],
       },
       {
         id: "pt-m3",
         title: "Group Discussion",
         summary: "Communication, leadership and GD strategies.",
-        lessons: [],
+        lessons: [
+          lesson("pt-m3-l1", "How to Crack Group Discussion (Hindi)", "Practical GD strategies — how to enter, contribute, handle interruptions and leave a strong impression.", "Group Discussion", 15, "https://www.youtube.com/watch?v=04QYCsaOdLM"),
+        ],
       },
       {
         id: "pt-m4",
         title: "Interview Preparation",
         summary: "Technical, HR and behavioral interview readiness.",
-        lessons: [],
+        lessons: [
+          lesson("pt-m4-l1", "Interview Question: Tell Me Something About Yourself?", "How to answer the most common interview opener with a structured, confident response.", "Interview Preparation", 5, "https://www.youtube.com/watch?v=r_w9gRRbC6s"),
+          lesson("pt-m4-l2", "08 Common Interview Questions and Answers", "Eight frequently asked interview questions with model answers to prepare for HR rounds.", "Interview Preparation", 8, "https://www.youtube.com/watch?v=1mHjMNZZvFo"),
+        ],
       },
     ],
   },

@@ -16,12 +16,13 @@ import { toast } from "sonner";
 import { DashboardShell } from "@/components/layout/dashboard-shell";
 import { STUDENT_NAV_ITEMS } from "@/components/dashboards/student-nav";
 import { Button } from "@/components/ui/button";
+import { Input } from "@/components/ui/input";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
 import { Skeleton } from "@/components/ui/states";
 import { apiFetch } from "@/lib/api";
 import { formatSeconds } from "@/lib/utils";
-import { getYouTubeEmbedUrl } from "@/lib/video";
+import { getYouTubeEmbedUrl, getYouTubePlaylistEmbedUrl } from "@/lib/video";
 
 interface PlayerLesson {
   id: string;
@@ -54,6 +55,7 @@ function CourseLearningPlayerPage() {
   const router = useRouter();
   const [data, setData] = useState<PlayerData | null>(null);
   const [activeLessonId, setActiveLessonId] = useState<string | null>(null);
+  const [lessonSearch, setLessonSearch] = useState("");
   const [loading, setLoading] = useState(true);
   const [completing, setCompleting] = useState(false);
 
@@ -89,7 +91,20 @@ function CourseLearningPlayerPage() {
 
   const activeIndex = flatLessons.findIndex((l) => l.id === activeLessonId);
   const activeLesson = activeIndex >= 0 ? flatLessons[activeIndex] : flatLessons[0] || null;
-  const activeEmbedUrl = getYouTubeEmbedUrl(activeLesson?.playbackUrl);
+  const activeEmbedUrl =
+    getYouTubePlaylistEmbedUrl(activeLesson?.playbackUrl) ||
+    getYouTubeEmbedUrl(activeLesson?.playbackUrl);
+
+  const searchQuery = lessonSearch.trim().toLowerCase();
+  const filteredModules = useMemo(() => {
+    if (!data || !searchQuery) return data?.course.modules ?? [];
+    return data.course.modules
+      .map((mod) => ({
+        ...mod,
+        lessons: mod.lessons.filter((l) => l.title.toLowerCase().includes(searchQuery)),
+      }))
+      .filter((mod) => mod.lessons.length > 0);
+  }, [data, searchQuery]);
 
   async function markCompleted() {
     if (!activeLesson) return;
@@ -251,11 +266,22 @@ function CourseLearningPlayerPage() {
 
             {/* Module Sidebar */}
             <Card className="h-fit lg:col-span-4">
-              <CardHeader>
+              <CardHeader className="space-y-2">
                 <CardTitle className="text-base">Course Curriculum</CardTitle>
+                <Input
+                  value={lessonSearch}
+                  onChange={(e) => setLessonSearch(e.target.value)}
+                  placeholder="Search videos..."
+                  className="h-9 text-xs"
+                />
               </CardHeader>
               <CardContent className="max-h-[600px] space-y-4 overflow-y-auto">
-                {data.course.modules.map((mod, mIdx) => (
+                {searchQuery && filteredModules.length === 0 ? (
+                  <p className="py-6 text-center text-xs text-muted-foreground">
+                    No lessons match &quot;{lessonSearch}&quot;.
+                  </p>
+                ) : null}
+                {filteredModules.map((mod, mIdx) => (
                   <div key={mod.id} className="space-y-1.5">
                     <p className="text-xs font-bold uppercase text-muted-foreground">
                       Module {mIdx + 1}: {mod.title}
