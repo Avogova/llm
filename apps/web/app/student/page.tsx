@@ -27,7 +27,7 @@ interface StudentOverview {
     progressPercent: number;
     course: { id: string; title: string; mentor: { fullName: string } };
   }[];
-  globalCourses: {
+  globalCourses?: {
     id: string;
     title: string;
     slug: string;
@@ -93,9 +93,9 @@ export default function StudentOverviewPage() {
             </CardContent>
           </Card>
 
-          {data.globalCourses.length > 0 ? (
+          {(data.globalCourses ?? []).length > 0 ? (
             <div className="space-y-3">
-              {data.globalCourses.map((gc) => (
+              {(data.globalCourses ?? []).map((gc) => (
                 <Card
                   key={gc.id}
                   className="border-brand-blue/40 bg-gradient-to-r from-brand-navy to-brand-blue text-white"
