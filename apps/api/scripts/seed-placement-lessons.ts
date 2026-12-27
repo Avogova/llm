@@ -39,14 +39,6 @@ const LESSONS: {
   // ---- Aptitude ----
   {
     moduleTitle: "Aptitude",
-    title: "Aptitude & Reasoning Playlist",
-    description:
-      "A curated playlist covering quantitative aptitude, reasoning and problem-solving topics for placements.",
-    videoUrl: "https://youtube.com/playlist?list=PLMufDeLh5x2CuBcH_y1hmvmwIBgtFxVdv",
-    durationSeconds: 0,
-  },
-  {
-    moduleTitle: "Aptitude",
     title: "Extended Lockdown Training Day 30 - Probability",
     description: "Probability concepts and practice questions for placement aptitude tests.",
     videoUrl: "https://youtu.be/Ve2rH66dwV4",

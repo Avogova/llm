@@ -774,7 +774,6 @@ export const DEMO_COURSES: DemoCourse[] = [
         title: "Aptitude",
         summary: "Quantitative, logical and verbal reasoning practice.",
         lessons: [
-          lesson("pt-m2-l1", "Aptitude & Reasoning Playlist", "A curated playlist covering quantitative aptitude, reasoning and problem-solving topics for placements.", "Aptitude", 0, "https://youtube.com/playlist?list=PLMufDeLh5x2CuBcH_y1hmvmwIBgtFxVdv"),
           lesson("pt-m2-l2", "Extended Lockdown Training Day 30 - Probability", "Probability concepts and practice questions for placement aptitude tests.", "Aptitude", 45, "https://youtu.be/Ve2rH66dwV4"),
           lesson("pt-m2-l3", "Extended Lockdown Training Day 10 - Directions & Blood Relations", "Directions sense and blood-relation reasoning — frequent GD/interview aptitude topics.", "Aptitude", 40, "https://youtu.be/QE3H7WCaOpY"),
         ],
