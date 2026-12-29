@@ -22,7 +22,7 @@ import { Badge } from "@/components/ui/badge";
 import { Skeleton } from "@/components/ui/states";
 import { apiFetch } from "@/lib/api";
 import { formatSeconds } from "@/lib/utils";
-import { getYouTubeEmbedUrl, getYouTubePlaylistEmbedUrl } from "@/lib/video";
+import { getVideoEmbedUrl } from "@/lib/video";
 
 interface PlayerLesson {
   id: string;
@@ -91,9 +91,7 @@ function CourseLearningPlayerPage() {
 
   const activeIndex = flatLessons.findIndex((l) => l.id === activeLessonId);
   const activeLesson = activeIndex >= 0 ? flatLessons[activeIndex] : flatLessons[0] || null;
-  const activeEmbedUrl =
-    getYouTubePlaylistEmbedUrl(activeLesson?.playbackUrl) ||
-    getYouTubeEmbedUrl(activeLesson?.playbackUrl);
+  const activeEmbedUrl = getVideoEmbedUrl(activeLesson?.playbackUrl);
 
   const searchQuery = lessonSearch.trim().toLowerCase();
   const filteredModules = useMemo(() => {

@@ -24,6 +24,39 @@ export function getYouTubeEmbedUrl(url: string | null | undefined): string | nul
   }
 }
 
+// Converts Google Drive file/folder-viewer URLs into an embeddable preview URL.
+// Supports drive.google.com/file/d/ID/(view|preview) and drive.google.com/open?id=ID.
+// The file must be shared as "Anyone with the link".
+export function getDriveEmbedUrl(url: string | null | undefined): string | null {
+  if (!url) return null;
+  try {
+    const u = new URL(url.trim());
+    const host = u.hostname.replace(/^www\./, "");
+    if (host !== "drive.google.com") return null;
+
+    let id: string | null = null;
+    const fileMatch = u.pathname.match(/^\/file\/d\/([A-Za-z0-9_-]+)/);
+    if (fileMatch) {
+      id = fileMatch[1];
+    } else if (u.pathname === "/open") {
+      id = u.searchParams.get("id");
+    }
+    return id ? `https://drive.google.com/file/d/${id}/preview` : null;
+  } catch {
+    return null;
+  }
+}
+
+// Returns an embeddable URL for YouTube (watch/youtu.be/shorts/playlist) or
+// Google Drive recordings; null for anything else.
+export function getVideoEmbedUrl(url: string | null | undefined): string | null {
+  return (
+    getYouTubePlaylistEmbedUrl(url) ||
+    getYouTubeEmbedUrl(url) ||
+    getDriveEmbedUrl(url)
+  );
+}
+
 // Converts YouTube playlist URLs into an embeddable playlist player URL.
 // Supports youtube.com/playlist?list=ID and watch?...&list=ID.
 export function getYouTubePlaylistEmbedUrl(url: string | null | undefined): string | null {
